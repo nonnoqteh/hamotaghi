@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error ESM server module tested directly at HTTP boundary
+import { createApp } from '../server/app.mjs';
+
+interface ListeningServer {
+  address: () => { port: number } | string | null;
+  close: (cb: (err?: Error) => void) => void;
+}
+
+let server: ListeningServer;
+let baseUrl: string;
+
+beforeAll(async () => {
+  const { app } = createApp({ dbPath: ':memory:', jwtSecret: 'test-secret-key' });
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, () => {
+      const addr = server.address() as { port: number };
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve, reject) => {
+    server.close((err?: Error) => (err ? reject(err) : resolve()));
+  });
+});
+
+describe('Hamotaghi API v1', () => {
+  it('registers a student, rejects wrong password, and logs in', async () => {
+    const regRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'ali_student',
+        password: 'Password123',
+        displayName: 'علی احمدی',
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const regJson = await regRes.json();
+    expect(regJson.ok).toBe(true);
+    expect(regJson.data.user.username).toBe('ali_student');
+    expect(regJson.data.user.role).toBe('student');
+    expect(regJson.data.token).toBeTypeOf('string');
+
+    const badLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'ali_student',
+        password: 'WrongPassword',
+      }),
+    });
+    expect(badLogin.status).toBe(401);
+  });
+
+  it('saves and fetches student profile and protects admin endpoints', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'ali_student',
+        password: 'Password123',
+      }),
+    });
+    const { data: auth } = await loginRes.json();
+
+    const putProfile = await fetch(`${baseUrl}/api/v1/profile/me`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({
+        dormitory: 'خوابگاه شهید چمران',
+        major: 'مهندسی کامپیوتر',
+        telegramId: '@ali_ahmadi',
+        bio: 'منظم و سحرخیز',
+        sleepSchedule: 'early',
+        studyNoiseTolerance: 'quiet',
+        cleanliness: 'strict',
+        smoking: 'no',
+        guests: 'rare',
+      }),
+    });
+    expect(putProfile.status).toBe(200);
+    const putJson = await putProfile.json();
+    expect(putJson.data.profile.dormitory).toBe('خوابگاه شهید چمران');
+
+    const adminAttempt = await fetch(`${baseUrl}/api/v1/admin/overview`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    expect(adminAttempt.status).toBe(403);
+  });
+
+  it('allows seeded admin to view overview and manage users', async () => {
+    const adminLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'admin',
+        password: 'Admin1234!',
+      }),
+    });
+    expect(adminLogin.status).toBe(200);
+    const { data: adminAuth } = await adminLogin.json();
+    expect(adminAuth.user.role).toBe('admin');
+
+    const overviewRes = await fetch(`${baseUrl}/api/v1/admin/overview`, {
+      headers: { Authorization: `Bearer ${adminAuth.token}` },
+    });
+    expect(overviewRes.status).toBe(200);
+    const overviewJson = await overviewRes.json();
+    expect(overviewJson.data.totalUsers).toBeGreaterThanOrEqual(2);
+
+    const usersRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      headers: { Authorization: `Bearer ${adminAuth.token}` },
+    });
+    expect(usersRes.status).toBe(200);
+    const usersJson = await usersRes.json();
+    const ali = usersJson.data.users.find(
+      (u: { username: string }) => u.username === 'ali_student',
+    );
+    expect(ali).toBeDefined();
+
+    const toggleRes = await fetch(`${baseUrl}/api/v1/admin/users/${ali.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminAuth.token}`,
+      },
+      body: JSON.stringify({ isActive: false }),
+    });
+    expect(toggleRes.status).toBe(200);
+    const toggleJson = await toggleRes.json();
+    expect(toggleJson.data.user.isActive).toBe(false);
+  });
+});

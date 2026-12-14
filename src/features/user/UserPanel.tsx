@@ -1,0 +1,455 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  CheckCircle2,
+  Inbox,
+  Save,
+  Sparkles,
+  User as UserIcon,
+  XCircle,
+} from 'lucide-react';
+import {
+  ApiError,
+  apiClient,
+  type AuthUser,
+  type RoommateRequestItem,
+  type UserProfile,
+} from '../../api/client';
+import {
+  QUIZ_QUESTIONS,
+  getDormArchetype,
+  quizAnswersToProfile,
+  type LikertValue,
+  type QuizAnswers,
+  type QuizQuestionId,
+} from '../../domain/quiz';
+import {
+  rankRoommatesByCompatibility,
+  type RoommateCandidate,
+} from '../../domain/roommates';
+import { LifestyleQuiz } from '../profile/LifestyleQuiz';
+import { RoommateCard } from '../roommates/RoommateCard';
+
+interface UserPanelProps {
+  token: string;
+  user: AuthUser;
+  initialProfile: UserProfile | null;
+  onUserUpdated: (user: AuthUser) => void;
+}
+
+const DEFAULT_ANSWERS: QuizAnswers = {
+  sleep: 0,
+  study: 1,
+  clean: 0,
+  smoke: 2,
+  guests: 0,
+};
+
+function profileToAnswers(p: UserProfile | null): QuizAnswers {
+  if (!p) return DEFAULT_ANSWERS;
+  return {
+    sleep: p.sleepSchedule === 'early' ? 2 : p.sleepSchedule === 'late' ? -2 : 0,
+    study:
+      p.studyNoiseTolerance === 'quiet'
+        ? 2
+        : p.studyNoiseTolerance === 'flexible'
+          ? -2
+          : 0,
+    clean: p.cleanliness === 'strict' ? 2 : p.cleanliness === 'relaxed' ? -2 : 0,
+    smoke: p.smoking === 'no' ? 2 : p.smoking === 'yes' ? -2 : 0,
+    guests: p.guests === 'rare' ? 2 : p.guests === 'often' ? -2 : 0,
+  };
+}
+
+export function UserPanel({
+  token,
+  user,
+  initialProfile,
+  onUserUpdated,
+}: UserPanelProps) {
+  const [tab, setTab] = useState<'quiz' | 'profile' | 'requests'>('quiz');
+  const [answers, setAnswers] = useState<QuizAnswers>(() =>
+    profileToAnswers(initialProfile),
+  );
+  const [currentStep, setCurrentStep] = useState(0);
+  const [quizCompleted, setQuizCompleted] = useState(Boolean(initialProfile));
+
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [dormitory, setDormitory] = useState(
+    initialProfile?.dormitory || 'خوابگاه شهید چمران',
+  );
+  const [major, setMajor] = useState(initialProfile?.major || '');
+  const [telegramId, setTelegramId] = useState(initialProfile?.telegramId || '');
+  const [bio, setBio] = useState(initialProfile?.bio || '');
+
+  const [candidates, setCandidates] = useState<RoommateCandidate[]>([]);
+  const [requests, setRequests] = useState<RoommateRequestItem[]>([]);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const lifestyleProfile = useMemo(
+    () => quizAnswersToProfile(answers),
+    [answers],
+  );
+  const archetype = useMemo(
+    () => getDormArchetype(lifestyleProfile),
+    [lifestyleProfile],
+  );
+
+  const rankedRoommates = useMemo(
+    () => rankRoommatesByCompatibility(lifestyleProfile, candidates),
+    [lifestyleProfile, candidates],
+  );
+
+  const sentToIds = useMemo(
+    () =>
+      new Set(
+        requests
+          .filter((r) => r.direction === 'outgoing')
+          .map((r) => String(r.toUserId)),
+      ),
+    [requests],
+  );
+
+  const loadData = useCallback(async () => {
+    try {
+      const [roommatesRes, requestsRes] = await Promise.all([
+        apiClient.getRoommates(token),
+        apiClient.getRequests(token),
+      ]);
+      setCandidates(roommatesRes.candidates);
+      setRequests(requestsRes.requests);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در دریافت اطلاعات.');
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  async function saveProfile(e?: FormEvent) {
+    e?.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    setError(null);
+    try {
+      const res = await apiClient.updateMe(token, {
+        ...lifestyleProfile,
+        displayName,
+        dormitory,
+        major,
+        telegramId,
+        bio,
+      });
+      onUserUpdated(res.user);
+      setFeedback('پروفایل و پاسخ‌های سبک زندگی ذخیره شد.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در ذخیره پروفایل.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSelectAnswer(questionId: QuizQuestionId, value: LikertValue) {
+    const next = { ...answers, [questionId]: value };
+    setAnswers(next);
+    if (currentStep < QUIZ_QUESTIONS.length - 1) {
+      setCurrentStep((prev) => prev + 1);
+    } else {
+      setQuizCompleted(true);
+      void apiClient
+        .updateMe(token, {
+          ...quizAnswersToProfile(next),
+          displayName,
+          dormitory,
+          major,
+          telegramId,
+          bio,
+        })
+        .catch(() => {});
+    }
+  }
+
+  async function handleSendRequest(candidateId: string) {
+    setError(null);
+    try {
+      await apiClient.sendRequest(token, Number(candidateId));
+      setFeedback('درخواست هم‌اتاقی ارسال شد.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در ارسال درخواست.');
+    }
+  }
+
+  async function handleRespondRequest(
+    id: number,
+    status: 'accepted' | 'rejected',
+  ) {
+    setError(null);
+    try {
+      await apiClient.respondRequest(token, id, status);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در ثبت پاسخ.');
+    }
+  }
+
+  const incomingCount = requests.filter(
+    (r) => r.direction === 'incoming' && r.status === 'pending',
+  ).length;
+
+  return (
+    <div className="mx-auto mt-6 max-w-4xl px-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-[#E5E5E5] bg-white p-1 dark:border-[#242424] dark:bg-[#141414]">
+          <button
+            type="button"
+            onClick={() => setTab('quiz')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === 'quiz'
+                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
+                : 'text-[#666666] dark:text-[#9CA3AF]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            آزمون و هم‌اتاقی‌ها
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('profile')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === 'profile'
+                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
+                : 'text-[#666666] dark:text-[#9CA3AF]'
+            }`}
+          >
+            <UserIcon className="h-3.5 w-3.5" />
+            پروفایل من
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('requests')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === 'requests'
+                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
+                : 'text-[#666666] dark:text-[#9CA3AF]'
+            }`}
+          >
+            <Inbox className="h-3.5 w-3.5" />
+            درخواست‌ها
+            {incomingCount > 0 && (
+              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white">
+                {incomingCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <span className="rounded-full border border-[#E5E5E5] bg-white px-3 py-1 text-xs font-medium text-[#333333] dark:border-[#242424] dark:bg-[#141414] dark:text-[#D4D4D8]">
+          تیپ فعلی: <strong className="font-mono">{archetype.code}</strong> ({archetype.title})
+        </span>
+      </div>
+
+      {feedback && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+          {feedback}
+        </div>
+      )}
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+          {error}
+        </div>
+      )}
+
+      {tab === 'quiz' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <LifestyleQuiz
+              answers={answers}
+              currentStep={currentStep}
+              completed={quizCompleted}
+              archetype={archetype}
+              onSelectAnswer={handleSelectAnswer}
+              onStepChange={setCurrentStep}
+              onComplete={() => {
+                setQuizCompleted(true);
+                void saveProfile();
+              }}
+              onRetake={() => {
+                setQuizCompleted(false);
+                setCurrentStep(0);
+              }}
+            />
+          </div>
+
+          <section className="space-y-3 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#1A1A1A] dark:text-white">
+                هم‌اتاقی‌های پیشنهادی
+              </h2>
+              <span className="text-[11px] text-[#666666] dark:text-[#9CA3AF]">
+                {rankedRoommates.length} دانشجو
+              </span>
+            </div>
+            <div className="space-y-3">
+              {rankedRoommates.map((item) => (
+                <RoommateCard
+                  key={item.candidate.id}
+                  item={item}
+                  requestSent={sentToIds.has(item.candidate.id)}
+                  onSendRequest={handleSendRequest}
+                />
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === 'profile' && (
+        <form
+          onSubmit={saveProfile}
+          className="max-w-xl rounded-2xl border border-[#E5E5E5] bg-white p-6 shadow-xs dark:border-[#242424] dark:bg-[#141414]"
+        >
+          <h2 className="text-base font-bold text-[#1A1A1A] dark:text-white">
+            مشخصات پروفایل دانشجویی
+          </h2>
+          <p className="mt-1 text-xs text-[#666666] dark:text-[#9CA3AF]">
+            آیدی تلگرام شما فقط پس از پذیرش دوطرفه درخواست هم‌اتاقی نمایش داده می‌شود.
+          </p>
+
+          <div className="mt-5 space-y-4">
+            <label className="block space-y-1.5">
+              <span className="block text-xs font-semibold">نام نمایشی</span>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="block text-xs font-semibold">خوابگاه و بلوک</span>
+              <input
+                type="text"
+                required
+                value={dormitory}
+                onChange={(e) => setDormitory(e.target.value)}
+                className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="block text-xs font-semibold">رشته و مقطع</span>
+                <input
+                  type="text"
+                  value={major}
+                  onChange={(e) => setMajor(e.target.value)}
+                  placeholder="مثلاً: مهندسی کامپیوتر"
+                  className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="block text-xs font-semibold">آیدی تلگرام</span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={telegramId}
+                  onChange={(e) => setTelegramId(e.target.value)}
+                  placeholder="@username"
+                  className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1.5">
+              <span className="block text-xs font-semibold">درباره من</span>
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="عادت‌های مهم یا نکاتی که هم‌اتاقی باید بداند..."
+                className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0B0B0B] px-5 py-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-[#0B0B0B] cursor-pointer"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? 'در حال ذخیره...' : 'ذخیره پروفایل'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {tab === 'requests' && (
+        <div className="space-y-3">
+          {requests.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-8 text-center text-xs text-[#666666] dark:border-[#242424] dark:bg-[#141414] dark:text-[#9CA3AF]">
+              هنوز هیچ درخواست هم‌اتاقی‌ای ثبت نشده است.
+            </div>
+          ) : (
+            requests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]"
+              >
+                <div>
+                  <div className="text-sm font-bold">
+                    {req.direction === 'incoming'
+                      ? `درخواست دریافتی از ${req.fromName}`
+                      : `درخواست ارسالی به ${req.toName}`}
+                  </div>
+                  <div className="mt-1 text-xs text-[#666666] dark:text-[#9CA3AF]">
+                    {req.dormitory || 'خوابگاه ثبت‌نشده'} · وضعیت:{' '}
+                    <span className="font-semibold">
+                      {req.status === 'pending'
+                        ? 'در انتظار'
+                        : req.status === 'accepted'
+                          ? 'تأییدشده'
+                          : 'ردشده'}
+                    </span>
+                  </div>
+                  {req.status === 'accepted' && req.contactTelegram && (
+                    <div className="mt-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      راه ارتباطی تلگرام: <span dir="ltr">{req.contactTelegram}</span>
+                    </div>
+                  )}
+                </div>
+
+                {req.direction === 'incoming' && req.status === 'pending' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRespondRequest(req.id, 'accepted')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      پذیرش
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRespondRequest(req.id, 'rejected')}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E5E5E5] px-3 py-1.5 text-xs font-semibold text-[#666666] hover:bg-[#FAFAFA] dark:border-[#2A2A2A] dark:text-[#D4D4D8] cursor-pointer"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      رد
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
