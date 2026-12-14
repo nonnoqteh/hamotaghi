@@ -34,6 +34,7 @@ function mapUserRow(row) {
     displayName: row.display_name,
     role: row.role,
     isActive: Boolean(row.is_active),
+    isVerified: Boolean(row.is_verified),
     createdAt: row.created_at,
   };
 }
@@ -248,7 +249,7 @@ export function createApp({
   app.get('/api/v1/roommates', requireAuth, (req, res) => {
     const rows = db
       .prepare(`
-        SELECT u.id, u.display_name, p.dormitory, p.gender, p.major, p.bio,
+        SELECT u.id, u.display_name, u.is_verified, p.dormitory, p.gender, p.major, p.bio,
                p.sleep_schedule, p.study_noise_tolerance, p.cleanliness, p.smoking, p.guests
         FROM users u
         JOIN profiles p ON p.user_id = u.id
@@ -260,6 +261,7 @@ export function createApp({
     const candidates = rows.map((r) => ({
       id: String(r.id),
       displayName: r.display_name,
+      isVerified: Boolean(r.is_verified),
       dormitory: r.dormitory,
       gender: r.gender || 'male',
       major: r.major || 'رشته ثبت‌نشده',
@@ -363,6 +365,29 @@ export function createApp({
     return sendOk(res, { request: updated });
   });
 
+  app.post('/api/v1/reports', requireAuth, (req, res) => {
+    const reportedUserId = Number(req.body?.reportedUserId);
+    const reason = String(req.body?.reason || '').trim().slice(0, 400);
+
+    if (!Number.isInteger(reportedUserId) || reportedUserId === req.user.id) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'کاربر مورد نظر معتبر نیست.');
+    }
+    if (reason.length < 3) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'لطفاً دلیل گزارش را به صورت کوتاه بنویسید.');
+    }
+
+    const target = db.prepare('SELECT id FROM users WHERE id = ?').get(reportedUserId);
+    if (!target) {
+      return sendError(res, 404, 'NOT_FOUND', 'کاربر پیدا نشد.');
+    }
+
+    const info = db
+      .prepare('INSERT INTO reports (reporter_user_id, reported_user_id, reason) VALUES (?, ?, ?)')
+      .run(req.user.id, reportedUserId, reason);
+    const created = db.prepare('SELECT * FROM reports WHERE id = ?').get(info.lastInsertRowid);
+    return sendOk(res, { report: created }, 201);
+  });
+
   app.get('/api/v1/admin/overview', requireAuth, requireAdmin, (_req, res) => {
     const totalUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
     const activeProfiles = db.prepare('SELECT COUNT(*) AS c FROM profiles').get().c;
@@ -408,18 +433,68 @@ export function createApp({
 
     const nextActive =
       typeof req.body?.isActive === 'boolean' ? (req.body.isActive ? 1 : 0) : target.is_active;
+    const nextVerified =
+      typeof req.body?.isVerified === 'boolean'
+        ? req.body.isVerified
+          ? 1
+          : 0
+        : target.is_verified;
     const nextRole =
       req.body?.role === 'admin' || req.body?.role === 'student'
         ? req.body.role
         : target.role;
 
-    db.prepare('UPDATE users SET is_active = ?, role = ? WHERE id = ?').run(
+    db.prepare('UPDATE users SET is_active = ?, is_verified = ?, role = ? WHERE id = ?').run(
       nextActive,
+      nextVerified,
       nextRole,
       id,
     );
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     return sendOk(res, { user: mapUserRow(updated) });
+  });
+
+  app.get('/api/v1/admin/reports', requireAuth, requireAdmin, (_req, res) => {
+    const rows = db
+      .prepare(`
+        SELECT r.id, r.reason, r.status, r.created_at,
+               rep.display_name AS reporter_name, rep.username AS reporter_username,
+               tgt.id AS reported_user_id, tgt.display_name AS reported_name, tgt.username AS reported_username
+        FROM reports r
+        JOIN users rep ON rep.id = r.reporter_user_id
+        JOIN users tgt ON tgt.id = r.reported_user_id
+        ORDER BY r.status ASC, r.created_at DESC
+      `)
+      .all();
+
+    const reports = rows.map((r) => ({
+      id: r.id,
+      reason: r.reason,
+      status: r.status,
+      reporterName: r.reporter_name,
+      reporterUsername: r.reporter_username,
+      reportedUserId: r.reported_user_id,
+      reportedName: r.reported_name,
+      reportedUsername: r.reported_username,
+      createdAt: r.created_at,
+    }));
+
+    return sendOk(res, { reports });
+  });
+
+  app.patch('/api/v1/admin/reports/:id', requireAuth, requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const status = String(req.body?.status || '');
+    if (!['open', 'resolved'].includes(status)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'وضعیت گزارش نامعتبر است.');
+    }
+    const existing = db.prepare('SELECT * FROM reports WHERE id = ?').get(id);
+    if (!existing) {
+      return sendError(res, 404, 'NOT_FOUND', 'گزارش پیدا نشد.');
+    }
+    db.prepare('UPDATE reports SET status = ? WHERE id = ?').run(status, id);
+    const updated = db.prepare('SELECT * FROM reports WHERE id = ?').get(id);
+    return sendOk(res, { report: updated });
   });
 
   if (staticDir && existsSync(join(staticDir, 'index.html'))) {

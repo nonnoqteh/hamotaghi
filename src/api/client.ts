@@ -9,6 +9,7 @@ export interface AuthUser {
   displayName: string;
   role: UserRole;
   isActive: boolean;
+  isVerified: boolean;
   createdAt: string;
 }
 
@@ -47,6 +48,18 @@ export interface AdminUserItem extends AuthUser {
   dormitory: string | null;
   major: string | null;
   telegramId: string | null;
+}
+
+export interface AdminReportItem {
+  id: number;
+  reason: string;
+  status: 'open' | 'resolved';
+  reporterName: string;
+  reporterUsername: string;
+  reportedUserId: number;
+  reportedName: string;
+  reportedUsername: string;
+  createdAt: string;
 }
 
 export class ApiError extends Error {
@@ -188,12 +201,37 @@ export const apiClient = {
   updateAdminUser(
     token: string,
     id: number,
-    payload: { isActive?: boolean; role?: UserRole },
+    payload: { isActive?: boolean; isVerified?: boolean; role?: UserRole },
   ) {
     return request<{ user: AuthUser }>(`/api/v1/admin/users/${id}`, {
       method: 'PATCH',
       token,
       body: JSON.stringify(payload),
     });
+  },
+
+  submitReport(token: string, reportedUserId: number, reason: string) {
+    return request<{ report: { id: number } }>('/api/v1/reports', {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ reportedUserId, reason }),
+    });
+  },
+
+  getAdminReports(token: string) {
+    return request<{ reports: AdminReportItem[] }>('/api/v1/admin/reports', {
+      token,
+    });
+  },
+
+  resolveAdminReport(token: string, id: number, status: 'open' | 'resolved') {
+    return request<{ report: { id: number; status: string } }>(
+      `/api/v1/admin/reports/${id}`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ status }),
+      },
+    );
   },
 };

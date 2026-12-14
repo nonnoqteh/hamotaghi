@@ -61,6 +61,7 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
       display_name TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
       is_active INTEGER NOT NULL DEFAULT 1,
+      is_verified INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -89,11 +90,25 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
       UNIQUE(from_user_id, to_user_id)
     );
 
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reported_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
     CREATE INDEX IF NOT EXISTS idx_requests_to_user ON roommate_requests(to_user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
   `);
 
   // Safe migrations for existing local SQLite files
+  const userCols = db.prepare('PRAGMA table_info(users)').all();
+  if (!userCols.some((c) => c.name === 'is_verified')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0');
+  }
   const profileCols = db.prepare('PRAGMA table_info(profiles)').all();
   if (!profileCols.some((c) => c.name === 'gender')) {
     db.exec("ALTER TABLE profiles ADD COLUMN gender TEXT NOT NULL DEFAULT 'male'");
@@ -112,7 +127,7 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
 
     const studentHash = bcrypt.hashSync('Student1234!', 10);
     const insertUser = db.prepare(
-      'INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, ?)',
+      'INSERT INTO users (username, password_hash, display_name, role, is_verified) VALUES (?, ?, ?, ?, ?)',
     );
     const insertProfile = db.prepare(`
       INSERT INTO profiles (
@@ -122,7 +137,7 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
     `);
 
     for (const s of SAMPLE_STUDENTS) {
-      const info = insertUser.run(s.username, studentHash, s.displayName, 'student');
+      const info = insertUser.run(s.username, studentHash, s.displayName, 'student', 1);
       insertProfile.run(
         info.lastInsertRowid,
         s.dormitory,

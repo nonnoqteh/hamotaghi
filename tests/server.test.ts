@@ -218,4 +218,76 @@ describe('Hamotaghi API v1', () => {
       });
     }
   });
+
+  it('supports admin student verification and user abuse reporting', async () => {
+    const adminLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'Admin1234!' }),
+    });
+    const { data: adminAuth } = await adminLogin.json();
+
+    const usersRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      headers: { Authorization: `Bearer ${adminAuth.token}` },
+    });
+    const { data: usersData } = await usersRes.json();
+    const mahdi = usersData.users.find(
+      (u: { username: string }) => u.username === 'mahdi_k',
+    );
+
+    const verifyRes = await fetch(`${baseUrl}/api/v1/admin/users/${mahdi.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminAuth.token}`,
+      },
+      body: JSON.stringify({ isVerified: true }),
+    });
+    expect(verifyRes.status).toBe(200);
+    const verifyJson = await verifyRes.json();
+    expect(verifyJson.data.user.isVerified).toBe(true);
+
+    const studentLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'amir_m', password: 'Student1234!' }),
+    });
+    const { data: studentAuth } = await studentLogin.json();
+
+    const reportRes = await fetch(`${baseUrl}/api/v1/reports`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentAuth.token}`,
+      },
+      body: JSON.stringify({
+        reportedUserId: mahdi.id,
+        reason: 'اطلاعات پروفایل مشکوک به نظر می‌رسد.',
+      }),
+    });
+    expect(reportRes.status).toBe(201);
+
+    const adminReportsRes = await fetch(`${baseUrl}/api/v1/admin/reports`, {
+      headers: { Authorization: `Bearer ${adminAuth.token}` },
+    });
+    expect(adminReportsRes.status).toBe(200);
+    const reportsJson = await adminReportsRes.json();
+    expect(reportsJson.data.reports).toHaveLength(1);
+    expect(reportsJson.data.reports[0].status).toBe('open');
+
+    const resolveRes = await fetch(
+      `${baseUrl}/api/v1/admin/reports/${reportsJson.data.reports[0].id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAuth.token}`,
+        },
+        body: JSON.stringify({ status: 'resolved' }),
+      },
+    );
+    expect(resolveRes.status).toBe(200);
+    const resolveJson = await resolveRes.json();
+    expect(resolveJson.data.report.status).toBe('resolved');
+  });
 });

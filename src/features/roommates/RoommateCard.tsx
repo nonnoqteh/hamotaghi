@@ -2,7 +2,9 @@ import { useState } from 'react';
 import {
   Check,
   AlertCircle,
+  BadgeCheck,
   Building2,
+  Flag,
   GraduationCap,
   Send,
 } from 'lucide-react';
@@ -12,6 +14,7 @@ interface RoommateCardProps {
   item: RankedRoommate;
   requestSent?: boolean;
   onSendRequest?: (candidateId: string, introMessage: string) => void;
+  onReport?: (candidateId: string, reason: string) => void;
 }
 
 function getScoreBadgeClasses(score: number): string {
@@ -34,10 +37,13 @@ export function RoommateCard({
   item,
   requestSent = false,
   onSendRequest,
+  onReport,
 }: RoommateCardProps) {
   const { candidate, compatibility } = item;
   const [composing, setComposing] = useState(false);
   const [introMessage, setIntroMessage] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState('');
   const initial = candidate.displayName.trim().charAt(0) || 'د';
 
   function handleConfirmSend() {
@@ -45,6 +51,13 @@ export function RoommateCard({
     onSendRequest(candidate.id, introMessage.trim());
     setComposing(false);
     setIntroMessage('');
+  }
+
+  function handleConfirmReport() {
+    if (!onReport || reportReason.trim().length < 3) return;
+    onReport(candidate.id, reportReason.trim());
+    setReporting(false);
+    setReportReason('');
   }
 
   return (
@@ -59,6 +72,15 @@ export function RoommateCard({
               <h3 className="text-sm font-bold text-[#111111] dark:text-white">
                 {candidate.displayName}
               </h3>
+              {candidate.isVerified && (
+                <span
+                  title="دانشجوی تأییدشده"
+                  className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                >
+                  <BadgeCheck className="h-3 w-3" />
+                  تأییدشده
+                </span>
+              )}
               {candidate.gender && (
                 <span className="rounded-full bg-[#F4F4F5] px-2 py-0.5 text-[10px] font-medium text-[#555555] dark:bg-[#1F1F23] dark:text-[#A1A1AA]">
                   {candidate.gender === 'female' ? 'دخترانه' : 'پسرانه'}
@@ -85,7 +107,6 @@ export function RoommateCard({
         </span>
       </div>
 
-      {/* Subtle compatibility bar */}
       <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#F4F4F5] dark:bg-[#232329]">
         <div
           className={`h-full rounded-full transition-all duration-300 ${getProgressBarColor(compatibility.score)}`}
@@ -120,11 +141,36 @@ export function RoommateCard({
         ))}
       </div>
 
-      {onSendRequest && (
-        <div className="mt-3.5 border-t border-black/5 pt-3 dark:border-white/10">
-          {requestSent ? (
-            <div className="rounded-xl bg-[#F4F4F5] py-2 text-center text-xs font-semibold text-[#666666] dark:bg-[#1F1F23] dark:text-[#A1A1AA]">
-              درخواست ارسال شد
+      {(onSendRequest || onReport) && (
+        <div className="mt-3.5 border-t border-black/5 pt-3 dark:border-white/10 space-y-2">
+          {reporting ? (
+            <div className="space-y-2 animate-fade-up">
+              <input
+                type="text"
+                maxLength={400}
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                placeholder="دلیل گزارش تخلف (حداقل ۳ کاراکتر)..."
+                className="w-full rounded-xl border border-red-200 bg-red-50/40 px-3 py-2 text-xs focus:border-red-500 focus:outline-none dark:border-red-900/50 dark:bg-red-950/20"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={reportReason.trim().length < 3}
+                  onClick={handleConfirmReport}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  ثبت گزارش
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReporting(false)}
+                  className="rounded-xl border border-black/10 px-3 py-2 text-xs font-semibold text-[#666666] dark:border-white/10 dark:text-[#A1A1AA] cursor-pointer"
+                >
+                  انصراف
+                </button>
+              </div>
             </div>
           ) : composing ? (
             <div className="space-y-2 animate-fade-up">
@@ -155,14 +201,34 @@ export function RoommateCard({
               </div>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setComposing(true)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#111111] py-2 text-xs font-semibold text-white hover:bg-[#27272A] dark:bg-white dark:text-[#09090B] dark:hover:bg-neutral-200 cursor-pointer"
-            >
-              <Send className="h-3.5 w-3.5" />
-              ارسال درخواست هم‌اتاقی
-            </button>
+            <div className="flex items-center gap-2">
+              {onSendRequest &&
+                (requestSent ? (
+                  <div className="flex-1 rounded-xl bg-[#F4F4F5] py-2 text-center text-xs font-semibold text-[#666666] dark:bg-[#1F1F23] dark:text-[#A1A1AA]">
+                    درخواست ارسال شد
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setComposing(true)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#111111] py-2 text-xs font-semibold text-white hover:bg-[#27272A] dark:bg-white dark:text-[#09090B] dark:hover:bg-neutral-200 cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    ارسال درخواست هم‌اتاقی
+                  </button>
+                ))}
+              {onReport && (
+                <button
+                  type="button"
+                  title="گزارش تخلف"
+                  aria-label="گزارش تخلف"
+                  onClick={() => setReporting(true)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-black/8 text-[#666666] hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:text-[#A1A1AA] dark:hover:bg-red-950/30 dark:hover:text-red-400 cursor-pointer"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

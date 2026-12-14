@@ -9,6 +9,7 @@ export type DormGender = 'male' | 'female';
 export interface RoommateCandidate {
   id: string;
   displayName: string;
+  isVerified?: boolean;
   dormitory: string;
   gender?: DormGender;
   major: string;

@@ -197,6 +197,17 @@ export function UserPanel({
     }
   }
 
+  async function handleReportCandidate(candidateId: string, reason: string) {
+    setError(null);
+    setFeedback(null);
+    try {
+      await apiClient.submitReport(token, Number(candidateId), reason);
+      setFeedback('گزارش شما ثبت شد و توسط مدیر سامانه بررسی می‌شود.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در ثبت گزارش.');
+    }
+  }
+
   async function handleRespondRequest(
     id: number,
     status: 'accepted' | 'rejected',
@@ -388,6 +399,7 @@ export function UserPanel({
                     item={item}
                     requestSent={sentToIds.has(item.candidate.id)}
                     onSendRequest={handleSendRequest}
+                    onReport={handleReportCandidate}
                   />
                 ))
               )}

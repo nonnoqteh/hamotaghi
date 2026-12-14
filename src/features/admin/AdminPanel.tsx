@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Shield, Users, CheckCircle2, FileText, Search } from 'lucide-react';
+import {
+  BadgeCheck,
+  Shield,
+  Users,
+  CheckCircle2,
+  FileText,
+  Flag,
+  Search,
+} from 'lucide-react';
 import {
   ApiError,
   apiClient,
   type AdminOverview,
+  type AdminReportItem,
   type AdminUserItem,
 } from '../../api/client';
 
@@ -15,18 +24,21 @@ interface AdminPanelProps {
 export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [reports, setReports] = useState<AdminReportItem[]>([]);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
     setError(null);
     try {
-      const [ov, us] = await Promise.all([
+      const [ov, us, rp] = await Promise.all([
         apiClient.getAdminOverview(token),
         apiClient.getAdminUsers(token),
+        apiClient.getAdminReports(token),
       ]);
       setOverview(ov);
       setUsers(us.users);
+      setReports(rp.reports);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'خطا در دریافت اطلاعات مدیریت.');
     }
@@ -45,6 +57,15 @@ export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
     }
   }
 
+  async function toggleVerified(u: AdminUserItem) {
+    try {
+      await apiClient.updateAdminUser(token, u.id, { isVerified: !u.isVerified });
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در تغییر وضعیت تأیید کاربر.');
+    }
+  }
+
   async function toggleRole(u: AdminUserItem) {
     try {
       await apiClient.updateAdminUser(token, u.id, {
@@ -53,6 +74,15 @@ export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
       await loadAdminData();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'خطا در تغییر نقش کاربر.');
+    }
+  }
+
+  async function handleResolveReport(id: number, status: 'open' | 'resolved') {
+    try {
+      await apiClient.resolveAdminReport(token, id, status);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در به‌روزرسانی گزارش.');
     }
   }
 
@@ -168,8 +198,11 @@ export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
               {filteredUsers.map((u) => (
                 <tr key={u.id}>
                   <td className="py-3">
-                    <div className="font-bold text-[#1A1A1A] dark:text-white">
+                    <div className="flex items-center gap-1.5 font-bold text-[#1A1A1A] dark:text-white">
                       {u.displayName}
+                      {u.isVerified && (
+                        <BadgeCheck className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                      )}
                     </div>
                     <div className="text-[11px] text-[#666666] dark:text-[#9CA3AF]" dir="ltr">
                       @{u.username}
@@ -210,6 +243,13 @@ export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
+                          onClick={() => toggleVerified(u)}
+                          className="rounded-lg border border-sky-200 bg-sky-50/50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300 cursor-pointer"
+                        >
+                          {u.isVerified ? 'لغو تأیید' : 'تأیید دانشجویی'}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => toggleActive(u)}
                           className="rounded-lg border border-[#E5E5E5] px-2.5 py-1 text-[11px] font-semibold hover:bg-[#FAFAFA] dark:border-[#2A2A2A] dark:hover:bg-[#1F1F1F] cursor-pointer"
                         >
@@ -230,6 +270,55 @@ export function AdminPanel({ token, currentUserId }: AdminPanelProps) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Reports moderation section */}
+      <div className="rounded-3xl border border-black/8 bg-white/95 p-5 shadow-2xs dark:border-white/10 dark:bg-[#141417]">
+        <div className="mb-3 flex items-center gap-2">
+          <Flag className="h-4 w-4 text-red-500" />
+          <h3 className="text-sm font-bold">گزارش‌های تخلف ({reports.length})</h3>
+        </div>
+
+        {reports.length === 0 ? (
+          <p className="text-xs text-[#666666] dark:text-[#A1A1AA]">
+            هیچ گزارشی ثبت نشده است.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {reports.map((rep) => (
+              <div
+                key={rep.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/8 bg-[#FAFAFA] p-3.5 text-xs dark:border-white/10 dark:bg-[#1C1C21]"
+              >
+                <div>
+                  <div className="font-bold">
+                    گزارش علیه {rep.reportedName}{' '}
+                    <span className="font-normal text-[#666666]" dir="ltr">
+                      (@{rep.reportedUsername})
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#444444] dark:text-[#D4D4D8]">
+                    دلیل: {rep.reason}
+                  </p>
+                  <div className="mt-1 text-[11px] text-[#666666] dark:text-[#A1A1AA]">
+                    گزارش‌دهنده: {rep.reporterName} · وضعیت:{' '}
+                    <strong>{rep.status === 'open' ? 'باز' : 'بسته‌شده'}</strong>
+                  </div>
+                </div>
+
+                {rep.status === 'open' && (
+                  <button
+                    type="button"
+                    onClick={() => handleResolveReport(rep.id, 'resolved')}
+                    className="rounded-xl bg-[#111111] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#27272A] dark:bg-white dark:text-[#09090B] cursor-pointer"
+                  >
+                    بستن گزارش
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
