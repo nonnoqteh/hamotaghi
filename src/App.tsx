@@ -71,16 +71,21 @@ export function App() {
   }
 
   return (
-    <div className="min-h-dvh pb-12">
-      <header className="sticky top-0 z-10 border-b border-[#E5E5E5] bg-[#f4f4f4]/90 backdrop-blur-md dark:border-[#222222] dark:bg-[#0B0B0B]/90">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]">
-              <Users className="h-4.5 w-4.5" />
+    <div className="min-h-dvh pb-16">
+      <header className="sticky top-0 z-20 border-b border-black/5 bg-white/75 backdrop-blur-xl dark:border-white/10 dark:bg-[#09090B]/80">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#111111] to-[#3F3F46] text-white shadow-sm dark:from-white dark:to-neutral-300 dark:text-[#09090B]">
+              <Users className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-bold leading-tight">هم‌اتاقی</h1>
-              <p className="text-[11px] text-[#666666] dark:text-[#9CA3AF]">
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight">هم‌اتاقی</h1>
+                <span className="hidden sm:inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  نسخه آزمایشی
+                </span>
+              </div>
+              <p className="text-[11px] text-[#666666] dark:text-[#A1A1AA]">
                 انتخاب هوشمند هم‌اتاقی خوابگاه
               </p>
             </div>
@@ -88,14 +93,14 @@ export function App() {
 
           <div className="flex items-center gap-2">
             {user?.role === 'admin' && (
-              <div className="hidden sm:inline-flex rounded-xl border border-[#E5E5E5] bg-white p-0.5 dark:border-[#262626] dark:bg-[#161616]">
+              <div className="inline-flex rounded-xl border border-black/8 bg-[#F4F4F5] p-0.5 dark:border-white/10 dark:bg-[#18181B]">
                 <button
                   type="button"
                   onClick={() => setActiveArea('user')}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                     activeArea === 'user'
-                      ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
-                      : 'text-[#666666] dark:text-[#9CA3AF]'
+                      ? 'bg-white text-[#111111] shadow-xs dark:bg-[#27272A] dark:text-white'
+                      : 'text-[#666666] dark:text-[#A1A1AA]'
                   }`}
                 >
                   پنل کاربری
@@ -103,10 +108,10 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setActiveArea('admin')}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                     activeArea === 'admin'
-                      ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
-                      : 'text-[#666666] dark:text-[#9CA3AF]'
+                      ? 'bg-white text-[#111111] shadow-xs dark:bg-[#27272A] dark:text-white'
+                      : 'text-[#666666] dark:text-[#A1A1AA]'
                   }`}
                 >
                   <Shield className="h-3.5 w-3.5" />
@@ -119,7 +124,7 @@ export function App() {
               type="button"
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E5E5] bg-white text-[#1A1A1A] hover:bg-[#FAFAFA] dark:border-[#262626] dark:bg-[#161616] dark:text-white dark:hover:bg-[#202020] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/8 bg-white text-[#111111] shadow-2xs hover:bg-[#FAFAFA] dark:border-white/10 dark:bg-[#18181B] dark:text-white dark:hover:bg-[#27272A] cursor-pointer"
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -129,7 +134,7 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 aria-label="خروج از حساب"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5E5E5] bg-white px-3 text-xs font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA] dark:border-[#262626] dark:bg-[#161616] dark:text-white dark:hover:bg-[#202020] cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-black/8 bg-white px-3 text-xs font-semibold text-[#111111] shadow-2xs hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:border-white/10 dark:bg-[#18181B] dark:text-white dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">خروج</span>
@@ -140,8 +145,10 @@ export function App() {
       </header>
 
       {loadingSession ? (
-        <div className="mx-auto mt-16 max-w-md px-4 text-center text-xs text-[#666666] dark:text-[#9CA3AF]">
-          در حال بارگذاری حساب کاربری...
+        <div className="mx-auto mt-20 max-w-md px-4 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-black/8 bg-white px-4 py-2 text-xs text-[#666666] shadow-xs dark:border-white/10 dark:bg-[#18181B] dark:text-[#A1A1AA]">
+            در حال بارگذاری حساب کاربری...
+          </div>
         </div>
       ) : !token || !user ? (
         <AuthPage onSuccess={handleAuthSuccess} />

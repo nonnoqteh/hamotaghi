@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="16" failures="0" errors="0" time="0.4910406">
+    <testsuite name="tests/compatibility.test.ts" timestamp="2026-12-14T12:12:13.919Z" hostname="DESKTOP-K5NPAGJ" tests="4" failures="0" errors="0" skipped="0" time="0.0037892">
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; returns 100 with all dimensions in matches when profiles are identical" time="0.0019702">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; returns 0 with all dimensions in mismatches when profiles are completely opposite" time="0.0003025">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; gives half credit for adjacent levels and calculates exact percentage" time="0.0003333">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; is symmetric regardless of argument order" time="0.0002245">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/quiz.test.ts" timestamp="2026-12-14T12:12:13.921Z" hostname="DESKTOP-K5NPAGJ" tests="5" failures="0" errors="0" skipped="0" time="0.0042863">
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; defines 5 Likert options and 5 focused dormitory statements" time="0.0018043">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps strongly agree answers to early/quiet/strict/no-smoke/rare-guests profile" time="0.0008285">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps neutral (0) answers to middle-ground profile values" time="0.0001724">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps strongly disagree (-2) answers to late/flexible/relaxed/smoking/often-guests profile" time="0.0001824">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; returns a meaningful dormitory archetype for a profile" time="0.0002981">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/roommatePreview.test.ts" timestamp="2026-12-14T12:12:13.923Z" hostname="DESKTOP-K5NPAGJ" tests="3" failures="0" errors="0" skipped="0" time="0.0038984">
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; sorts candidates by descending compatibility score" time="0.0015599">
+        </testcase>
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; provides 5 lifestyle field definitions with 3 options each" time="0.0011357">
+        </testcase>
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; filters by gender, nonSmokingOnly dealbreaker, dormitory, and minScore" time="0.0002876">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/server.test.ts" timestamp="2026-12-14T12:12:13.923Z" hostname="DESKTOP-K5NPAGJ" tests="4" failures="0" errors="0" skipped="0" time="0.4790667">
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; registers a student, rejects wrong password, and logs in" time="0.1615352">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; saves and fetches student profile and protects admin endpoints" time="0.0648502">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; allows seeded admin to view overview and manage users" time="0.0631301">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; stores and returns optional introMessage on roommate requests" time="0.0621415">
+        </testcase>
+    </testsuite>
+</testsuites>

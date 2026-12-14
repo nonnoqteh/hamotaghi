@@ -215,16 +215,16 @@ export function UserPanel({
   ).length;
 
   return (
-    <div className="mx-auto mt-6 max-w-4xl px-4">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[#E5E5E5] bg-white p-1 dark:border-[#242424] dark:bg-[#141414]">
+    <div className="mx-auto mt-6 max-w-5xl px-4 animate-fade-up">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-2xl border border-black/8 bg-white/80 p-1 shadow-2xs backdrop-blur-sm dark:border-white/10 dark:bg-[#141417]">
           <button
             type="button"
             onClick={() => setTab('quiz')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
               tab === 'quiz'
-                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
-                : 'text-[#666666] dark:text-[#9CA3AF]'
+                ? 'bg-[#111111] text-white shadow-xs dark:bg-white dark:text-[#09090B]'
+                : 'text-[#666666] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -233,10 +233,10 @@ export function UserPanel({
           <button
             type="button"
             onClick={() => setTab('profile')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
               tab === 'profile'
-                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
-                : 'text-[#666666] dark:text-[#9CA3AF]'
+                ? 'bg-[#111111] text-white shadow-xs dark:bg-white dark:text-[#09090B]'
+                : 'text-[#666666] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white'
             }`}
           >
             <UserIcon className="h-3.5 w-3.5" />
@@ -245,23 +245,23 @@ export function UserPanel({
           <button
             type="button"
             onClick={() => setTab('requests')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
               tab === 'requests'
-                ? 'bg-[#0B0B0B] text-white dark:bg-white dark:text-[#0B0B0B]'
-                : 'text-[#666666] dark:text-[#9CA3AF]'
+                ? 'bg-[#111111] text-white shadow-xs dark:bg-white dark:text-[#09090B]'
+                : 'text-[#666666] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white'
             }`}
           >
             <Inbox className="h-3.5 w-3.5" />
             درخواست‌ها
             {incomingCount > 0 && (
-              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white">
+              <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {incomingCount}
               </span>
             )}
           </button>
         </div>
 
-        <span className="rounded-full border border-[#E5E5E5] bg-white px-3 py-1 text-xs font-medium text-[#333333] dark:border-[#242424] dark:bg-[#141414] dark:text-[#D4D4D8]">
+        <span className="rounded-full border border-black/8 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#333333] shadow-2xs dark:border-white/10 dark:bg-[#141417] dark:text-[#D4D4D8]">
           تیپ فعلی: <strong className="font-mono">{archetype.code}</strong> ({archetype.title})
         </span>
       </div>
