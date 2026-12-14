@@ -393,12 +393,13 @@ export function UserPanel({
                 <select
                   aria-label="فیلتر جنسیت"
                   value={filters.gender}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setPageOffset(0);
                     setFilters((f) => ({
                       ...f,
                       gender: e.target.value as RoommateFilters['gender'],
-                    }))
-                  }
+                    }));
+                  }}
                   className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
                 >
                   <option value="all">همه خوابگاه‌ها</option>
@@ -409,12 +410,13 @@ export function UserPanel({
                 <select
                   aria-label="حداقل درصد هم‌خوانی"
                   value={filters.minScore}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setPageOffset(0);
                     setFilters((f) => ({
                       ...f,
                       minScore: Number(e.target.value),
-                    }))
-                  }
+                    }));
+                  }}
                   className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
                 >
                   <option value={0}>هر امتیازی</option>
@@ -428,9 +430,10 @@ export function UserPanel({
                 <input
                   type="text"
                   value={filters.dormitory}
-                  onChange={(e) =>
-                    setFilters((f) => ({ ...f, dormitory: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setPageOffset(0);
+                    setFilters((f) => ({ ...f, dormitory: e.target.value }));
+                  }}
                   placeholder="نام خوابگاه یا بلوک..."
                   className="min-w-0 flex-1 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
                 />
@@ -438,12 +441,13 @@ export function UserPanel({
                   <input
                     type="checkbox"
                     checked={filters.nonSmokingOnly}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setPageOffset(0);
                       setFilters((f) => ({
                         ...f,
                         nonSmokingOnly: e.target.checked,
-                      }))
-                    }
+                      }));
+                    }}
                     className="h-3.5 w-3.5 accent-[#0B0B0B] dark:accent-white"
                   />
                   فقط غیرسیگاری

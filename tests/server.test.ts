@@ -403,5 +403,24 @@ describe('Hamotaghi API v1', () => {
       body: JSON.stringify({ toUserId: targetId }),
     });
     expect(blockedReqRes.status).toBe(403);
+
+    const adminLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'Admin1234!' }),
+    });
+    const { data: adminAuth } = await adminLogin.json();
+    const selfDeactivate = await fetch(
+      `${baseUrl}/api/v1/admin/users/${adminAuth.user.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAuth.token}`,
+        },
+        body: JSON.stringify({ isActive: false }),
+      },
+    );
+    expect(selfDeactivate.status).toBe(400);
   });
 });

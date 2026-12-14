@@ -573,6 +573,17 @@ export function createApp({
 
   app.patch('/api/v1/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
     const id = Number(req.params.id);
+    if (
+      id === req.user.id &&
+      (req.body?.isActive === false || req.body?.role === 'student')
+    ) {
+      return sendError(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'مدیر نمی‌تواند حساب خود را غیرفعال یا تنزل نقش دهد.',
+      );
+    }
     const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!target) {
       return sendError(res, 404, 'NOT_FOUND', 'کاربر پیدا نشد.');

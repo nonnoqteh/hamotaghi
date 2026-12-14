@@ -35,12 +35,12 @@ computing gzip size...
 [2mdist/[22m[32massets/vazirmatn-arabic-700-normal-B5nPuCFv.woff      [39m[1m[2m 27.89 kB[22m[1m[22m
 [2mdist/[22m[32massets/vazirmatn-arabic-500-normal-Dqq3-xo3.woff      [39m[1m[2m 28.01 kB[22m[1m[22m
 [2mdist/[22m[35massets/index-Bx6lJi6a.css                             [39m[1m[2m 59.29 kB[22m[1m[22m[2m │ gzip:  9.67 kB[22m
-[2mdist/[22m[36massets/index-CkKnsrkM.js                              [39m[1m[2m297.37 kB[22m[1m[22m[2m │ gzip: 85.84 kB[22m
-[32m✓ built in 4.22s[39m
+[2mdist/[22m[36massets/index-DdSphUhV.js                              [39m[1m[2m297.41 kB[22m[1m[22m[2m │ gzip: 85.85 kB[22m
+[32m✓ built in 3.52s[39m
 
 PWA v2.0.0
 mode      generateSW
-precache  6 entries (349.48 KiB)
+precache  6 entries (349.51 KiB)
 files generated
   dist/sw.js
   dist/workbox-9c191d2f.js
