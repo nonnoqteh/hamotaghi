@@ -1,0 +1,12 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/antigravity/hamotaghi[39m
+
+ [32m✓[39m tests/roommatePreview.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/compatibility.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 15:06:54
+[2m   Duration [22m 534ms[2m (transform 59ms, setup 0ms, collect 89ms, tests 7ms, environment 0ms, prepare 395ms)[22m
+
+JUNIT report written to D:/antigravity/hamotaghi/docs/verification/slice-2/junit.xml
