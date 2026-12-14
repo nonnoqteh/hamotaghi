@@ -37,6 +37,15 @@ export interface RoommateRequestItem {
   createdAt: string;
 }
 
+export interface RoommateAgreement {
+  requestId: number;
+  quietHours: string;
+  cleaningSchedule: string;
+  guestPolicy: string;
+  sharedExpenses: string;
+  updatedAt: string | null;
+}
+
 export interface AdminOverview {
   totalUsers: number;
   activeProfiles: number;
@@ -186,6 +195,28 @@ export const apiClient = {
         method: 'PATCH',
         token,
         body: JSON.stringify({ status }),
+      },
+    );
+  },
+
+  getAgreement(token: string, requestId: number) {
+    return request<{ agreement: RoommateAgreement }>(
+      `/api/v1/requests/${requestId}/agreement`,
+      { token },
+    );
+  },
+
+  saveAgreement(
+    token: string,
+    requestId: number,
+    payload: Omit<RoommateAgreement, 'requestId' | 'updatedAt'>,
+  ) {
+    return request<{ agreement: RoommateAgreement }>(
+      `/api/v1/requests/${requestId}/agreement`,
+      {
+        method: 'PUT',
+        token,
+        body: JSON.stringify(payload),
       },
     );
   },

@@ -290,4 +290,67 @@ describe('Hamotaghi API v1', () => {
     const resolveJson = await resolveRes.json();
     expect(resolveJson.data.report.status).toBe('resolved');
   });
+
+  it('allows matched roommates to view and update a roommate agreement', async () => {
+    const amirLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'amir_m', password: 'Student1234!' }),
+    });
+    const { data: amirAuth } = await amirLogin.json();
+
+    const parsaLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'parsa_n', password: 'Student1234!' }),
+    });
+    const { data: parsaAuth } = await parsaLogin.json();
+
+    const reqRes = await fetch(`${baseUrl}/api/v1/requests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${amirAuth.token}`,
+      },
+      body: JSON.stringify({ toUserId: parsaAuth.user.id }),
+    });
+    const { data: reqData } = await reqRes.json();
+    const requestId = reqData.request.id;
+
+    // Not accepted yet -> 400
+    const prematureRes = await fetch(
+      `${baseUrl}/api/v1/requests/${requestId}/agreement`,
+      { headers: { Authorization: `Bearer ${amirAuth.token}` } },
+    );
+    expect(prematureRes.status).toBe(400);
+
+    await fetch(`${baseUrl}/api/v1/requests/${requestId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${parsaAuth.token}`,
+      },
+      body: JSON.stringify({ status: 'accepted' }),
+    });
+
+    const putRes = await fetch(
+      `${baseUrl}/api/v1/requests/${requestId}/agreement`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${amirAuth.token}`,
+        },
+        body: JSON.stringify({
+          quietHours: '۲۳:۳۰ تا ۰۷:۰۰',
+          cleaningSchedule: 'پنجشنبه‌ها نوبتی',
+          guestPolicy: 'با اطلاع ۲۴ ساعت قبل',
+          sharedExpenses: 'تقسیم مساوی مواد شوینده',
+        }),
+      },
+    );
+    expect(putRes.status).toBe(200);
+    const putJson = await putRes.json();
+    expect(putJson.data.agreement.quietHours).toBe('۲۳:۳۰ تا ۰۷:۰۰');
+  });
 });

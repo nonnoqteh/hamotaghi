@@ -365,6 +365,72 @@ export function createApp({
     return sendOk(res, { request: updated });
   });
 
+  function loadAuthorizedAcceptedRequest(req, res) {
+    const id = Number(req.params.id);
+    const reqRow = db.prepare('SELECT * FROM roommate_requests WHERE id = ?').get(id);
+    if (!reqRow) {
+      sendError(res, 404, 'NOT_FOUND', 'درخواست پیدا نشد.');
+      return null;
+    }
+    if (reqRow.from_user_id !== req.user.id && reqRow.to_user_id !== req.user.id) {
+      sendError(res, 403, 'FORBIDDEN', 'شما به این توافق‌نامه دسترسی ندارید.');
+      return null;
+    }
+    if (reqRow.status !== 'accepted') {
+      sendError(res, 400, 'VALIDATION_ERROR', 'توافق‌نامه فقط پس از پذیرش درخواست فعال می‌شود.');
+      return null;
+    }
+    return reqRow;
+  }
+
+  function mapAgreementRow(row, requestId) {
+    return {
+      requestId,
+      quietHours: row?.quiet_hours || '۰۰:۰۰ تا ۰۷:۰۰',
+      cleaningSchedule: row?.cleaning_schedule || 'هفتگی و نوبتی (جمعه‌ها)',
+      guestPolicy: row?.guest_policy || 'فقط با هماهنگی قبلی هر دو نفر',
+      sharedExpenses: row?.shared_expenses || 'تقسیم مساوی هزینه‌های مشترک اتاق',
+      updatedAt: row?.updated_at || null,
+    };
+  }
+
+  app.get('/api/v1/requests/:id/agreement', requireAuth, (req, res) => {
+    const reqRow = loadAuthorizedAcceptedRequest(req, res);
+    if (!reqRow) return;
+    const row = db
+      .prepare('SELECT * FROM roommate_agreements WHERE request_id = ?')
+      .get(reqRow.id);
+    return sendOk(res, { agreement: mapAgreementRow(row, reqRow.id) });
+  });
+
+  app.put('/api/v1/requests/:id/agreement', requireAuth, (req, res) => {
+    const reqRow = loadAuthorizedAcceptedRequest(req, res);
+    if (!reqRow) return;
+
+    const quietHours = String(req.body?.quietHours || '۰۰:۰۰ تا ۰۷:۰۰').trim().slice(0, 120);
+    const cleaningSchedule = String(req.body?.cleaningSchedule || 'هفتگی و نوبتی (جمعه‌ها)').trim().slice(0, 160);
+    const guestPolicy = String(req.body?.guestPolicy || 'فقط با هماهنگی قبلی هر دو نفر').trim().slice(0, 160);
+    const sharedExpenses = String(req.body?.sharedExpenses || 'تقسیم مساوی هزینه‌های مشترک اتاق').trim().slice(0, 160);
+
+    db.prepare(`
+      INSERT INTO roommate_agreements (
+        request_id, quiet_hours, cleaning_schedule, guest_policy, shared_expenses, updated_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(request_id) DO UPDATE SET
+        quiet_hours = excluded.quiet_hours,
+        cleaning_schedule = excluded.cleaning_schedule,
+        guest_policy = excluded.guest_policy,
+        shared_expenses = excluded.shared_expenses,
+        updated_by = excluded.updated_by,
+        updated_at = datetime('now')
+    `).run(reqRow.id, quietHours, cleaningSchedule, guestPolicy, sharedExpenses, req.user.id);
+
+    const updated = db
+      .prepare('SELECT * FROM roommate_agreements WHERE request_id = ?')
+      .get(reqRow.id);
+    return sendOk(res, { agreement: mapAgreementRow(updated, reqRow.id) });
+  });
+
   app.post('/api/v1/reports', requireAuth, (req, res) => {
     const reportedUserId = Number(req.body?.reportedUserId);
     const reason = String(req.body?.reason || '').trim().slice(0, 400);

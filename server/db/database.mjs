@@ -99,6 +99,16 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS roommate_agreements (
+      request_id INTEGER PRIMARY KEY REFERENCES roommate_requests(id) ON DELETE CASCADE,
+      quiet_hours TEXT NOT NULL DEFAULT '۰۰:۰۰ تا ۰۷:۰۰',
+      cleaning_schedule TEXT NOT NULL DEFAULT 'هفتگی و نوبتی (جمعه‌ها)',
+      guest_policy TEXT NOT NULL DEFAULT 'فقط با هماهنگی قبلی هر دو نفر',
+      shared_expenses TEXT NOT NULL DEFAULT 'تقسیم مساوی هزینه‌های مشترک اتاق',
+      updated_by INTEGER REFERENCES users(id),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
     CREATE INDEX IF NOT EXISTS idx_requests_to_user ON roommate_requests(to_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
