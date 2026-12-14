@@ -1,28 +1,53 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Moon, Sun, Users } from 'lucide-react';
-import type { LifestyleProfile } from './domain/compatibility';
 import {
-  DEFAULT_LIFESTYLE_PROFILE,
+  QUIZ_QUESTIONS,
+  getDormArchetype,
+  quizAnswersToProfile,
+  type LikertValue,
+  type QuizAnswers,
+  type QuizQuestionId,
+} from './domain/quiz';
+import {
   SAMPLE_ROOMMATES,
   rankRoommatesByCompatibility,
 } from './domain/roommates';
-import { LifestyleForm } from './features/profile/LifestyleForm';
+import { LifestyleQuiz } from './features/profile/LifestyleQuiz';
 import { RoommateCard } from './features/roommates/RoommateCard';
 
+const INITIAL_ANSWERS: QuizAnswers = {
+  sleep: 0,
+  study: 1,
+  clean: 0,
+  smoke: 2,
+  guests: 0,
+};
+
 export function App() {
-  const [profile, setProfile] = useState<LifestyleProfile>(
-    DEFAULT_LIFESTYLE_PROFILE,
-  );
+  const [answers, setAnswers] = useState<QuizAnswers>(INITIAL_ANSWERS);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [completed, setCompleted] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  const profile = useMemo(() => quizAnswersToProfile(answers), [answers]);
+  const archetype = useMemo(() => getDormArchetype(profile), [profile]);
   const rankedRoommates = useMemo(
     () => rankRoommatesByCompatibility(profile, SAMPLE_ROOMMATES),
     [profile],
   );
+
+  function handleSelectAnswer(questionId: QuizQuestionId, value: LikertValue) {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    if (currentStep < QUIZ_QUESTIONS.length - 1) {
+      setCurrentStep((prev) => prev + 1);
+    } else {
+      setCompleted(true);
+    }
+  }
 
   return (
     <div className="min-h-dvh pb-12">
@@ -35,7 +60,7 @@ export function App() {
             <div>
               <h1 className="text-base font-bold leading-tight">هم‌اتاقی</h1>
               <p className="text-[11px] text-[#666666] dark:text-[#9CA3AF]">
-                انتخاب هوشمند هم‌اتاقی خوابگاه
+                آزمون سبک زندگی و انتخاب هم‌اتاقی خوابگاه
               </p>
             </div>
           </div>
@@ -53,7 +78,19 @@ export function App() {
 
       <main className="mx-auto mt-6 grid max-w-4xl grid-cols-1 gap-6 px-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <LifestyleForm profile={profile} onChange={setProfile} />
+          <LifestyleQuiz
+            answers={answers}
+            currentStep={currentStep}
+            completed={completed}
+            archetype={archetype}
+            onSelectAnswer={handleSelectAnswer}
+            onStepChange={setCurrentStep}
+            onComplete={() => setCompleted(true)}
+            onRetake={() => {
+              setCompleted(false);
+              setCurrentStep(0);
+            }}
+          />
         </div>
 
         <section
@@ -65,7 +102,7 @@ export function App() {
               id="roommate-preview-heading"
               className="text-sm font-bold text-[#1A1A1A] dark:text-white"
             >
-              پیش‌نمایش هم‌اتاقی‌های پیشنهادی
+              هم‌اتاقی‌های پیشنهادی
             </h2>
             <span className="text-[11px] text-[#666666] dark:text-[#9CA3AF]">
               مرتب‌شده بر اساس هم‌خوانی
