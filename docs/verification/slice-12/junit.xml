@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="28" failures="0" errors="0" time="1.9103879">
+    <testsuite name="tests/compatibility.test.ts" timestamp="2026-12-14T13:14:26.323Z" hostname="DESKTOP-K5NPAGJ" tests="5" failures="0" errors="0" skipped="0" time="0.008098">
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; returns 100 with all dimensions in matches when profiles are identical" time="0.0039252">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; returns 0 with all dimensions in mismatches when profiles are completely opposite" time="0.0005273">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; gives half credit for adjacent levels and calculates exact percentage" time="0.0004533">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; is symmetric regardless of argument order" time="0.000356">
+        </testcase>
+        <testcase classname="tests/compatibility.test.ts" name="calculateCompatibility &gt; scores 100 for identical late/moderate profiles and distinguishes adjacent non-zero indices" time="0.0009224">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/groupMatching.test.ts" timestamp="2026-12-14T13:14:26.327Z" hostname="DESKTOP-K5NPAGJ" tests="7" failures="0" errors="0" skipped="0" time="0.0121555">
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; evaluates group cohesion using min-avg weighting and sleep spread penalty" time="0.002897">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; forms a 2-person room when enough candidates exist" time="0.001816">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; forms a 4-person room when enough candidates exist" time="0.0008298">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; forms a 6-person room when enough candidates exist" time="0.0013053">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; forms a 8-person room when enough candidates exist" time="0.0017108">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; prefers mutually compatible cluster over two incompatible extremes for 4-person room" time="0.0013251">
+        </testcase>
+        <testcase classname="tests/groupMatching.test.ts" name="groupMatching (2, 4, 6, 8 person rooms) &gt; handles pools smaller than roomSize - 1 gracefully" time="0.0004111">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/quiz.test.ts" timestamp="2026-12-14T13:14:26.330Z" hostname="DESKTOP-K5NPAGJ" tests="5" failures="0" errors="0" skipped="0" time="0.006768">
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; defines 5 Likert options and 5 focused dormitory statements" time="0.0031722">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps strongly agree answers to early/quiet/strict/no-smoke/rare-guests profile" time="0.0009766">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps neutral (0) answers to middle-ground profile values" time="0.000221">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; maps strongly disagree (-2) answers to late/flexible/relaxed/smoking/often-guests profile" time="0.000185">
+        </testcase>
+        <testcase classname="tests/quiz.test.ts" name="16Personalities-style dormitory quiz &gt; returns a meaningful dormitory archetype for a profile" time="0.0004134">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/roommatePreview.test.ts" timestamp="2026-12-14T13:14:26.332Z" hostname="DESKTOP-K5NPAGJ" tests="3" failures="0" errors="0" skipped="0" time="0.0071492">
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; sorts candidates by descending compatibility score" time="0.0032176">
+        </testcase>
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; provides 5 lifestyle field definitions with 3 options each" time="0.0017094">
+        </testcase>
+        <testcase classname="tests/roommatePreview.test.ts" name="rankRoommatesByCompatibility &gt; filters by gender, nonSmokingOnly dealbreaker, dormitory, and minScore" time="0.0004749">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/server.test.ts" timestamp="2026-12-14T13:14:26.333Z" hostname="DESKTOP-K5NPAGJ" tests="8" failures="0" errors="0" skipped="0" time="1.8762172">
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; registers a student, rejects wrong password, and logs in" time="0.2626036">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; saves and fetches student profile and protects admin endpoints" time="0.1192055">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; allows seeded admin to view overview and manage users" time="0.1091353">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; stores and returns optional introMessage on roommate requests" time="0.0981451">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; enforces rate limiting on auth endpoints and rejects weak production secrets" time="0.3950436">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; supports admin student verification and user abuse reporting" time="0.2403032">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; allows matched roommates to view and update a roommate agreement" time="0.2345292">
+        </testcase>
+        <testcase classname="tests/server.test.ts" name="Hamotaghi API v1 &gt; supports server-side pagination/filtering and blocking users" time="0.2310017">
+        </testcase>
+    </testsuite>
+</testsuites>

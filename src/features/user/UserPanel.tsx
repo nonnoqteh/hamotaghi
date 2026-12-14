@@ -7,6 +7,7 @@ import {
   Save,
   Sparkles,
   User as UserIcon,
+  Users,
   XCircle,
 } from 'lucide-react';
 import {
@@ -31,6 +32,11 @@ import {
   type RoommateCandidate,
   type RoommateFilters,
 } from '../../domain/roommates';
+import {
+  ROOM_SIZES,
+  suggestRoomGroup,
+  type RoomSize,
+} from '../../domain/groupMatching';
 import { LifestyleQuiz } from '../profile/LifestyleQuiz';
 import { RoommateCard } from '../roommates/RoommateCard';
 
@@ -100,6 +106,7 @@ export function UserPanel({
   const [totalCandidates, setTotalCandidates] = useState(0);
   const [pageOffset, setPageOffset] = useState(0);
   const pageLimit = 6;
+  const [roomSize, setRoomSize] = useState<RoomSize>(4);
   const [requests, setRequests] = useState<RoommateRequestItem[]>([]);
   const [openAgreementId, setOpenAgreementId] = useState<number | null>(null);
   const [agreementDraft, setAgreementDraft] = useState<RoommateAgreement | null>(null);
@@ -119,6 +126,16 @@ export function UserPanel({
   const rankedRoommates = useMemo(
     () => filterAndRankRoommates(lifestyleProfile, candidates, filters),
     [lifestyleProfile, candidates, filters],
+  );
+
+  const roomGroup = useMemo(
+    () =>
+      suggestRoomGroup(
+        lifestyleProfile,
+        rankedRoommates.map((r) => r.candidate),
+        roomSize,
+      ),
+    [lifestyleProfile, rankedRoommates, roomSize],
   );
 
   const sentToIds = useMemo(
@@ -354,7 +371,7 @@ export function UserPanel({
 
       {tab === 'quiz' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+          <div className="space-y-5 lg:col-span-7">
             <LifestyleQuiz
               answers={answers}
               currentStep={currentStep}
@@ -371,6 +388,89 @@ export function UserPanel({
                 setCurrentStep(0);
               }}
             />
+
+            {/* Room Group Matchmaking (2 / 4 / 6 / 8 person rooms) */}
+            <section className="rounded-3xl border border-black/8 bg-white/95 p-5 shadow-2xs dark:border-white/10 dark:bg-[#141417]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-sm font-bold text-[#111111] dark:text-white">
+                    پیشنهاد ترکیب گروه اتاق
+                  </h3>
+                </div>
+                <div className="inline-flex rounded-xl border border-black/8 bg-[#F4F4F5] p-0.5 dark:border-white/10 dark:bg-[#1F1F23]">
+                  {ROOM_SIZES.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setRoomSize(size)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                        roomSize === size
+                          ? 'bg-white text-[#111111] shadow-2xs dark:bg-[#27272A] dark:text-white'
+                          : 'text-[#666666] dark:text-[#A1A1AA]'
+                      }`}
+                    >
+                      {size} نفره
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {roomGroup.members.length === 0 ? (
+                <p className="mt-3 text-xs text-[#666666] dark:text-[#A1A1AA]">
+                  با فیلترهای فعلی دانشجویی برای تشکیل گروه وجود ندارد.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-2xl bg-emerald-500/8 p-2.5 dark:bg-emerald-500/12">
+                      <div className="text-[10px] text-[#555555] dark:text-[#A1A1AA]">
+                        انسجام کل اتاق
+                      </div>
+                      <div className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                        {roomGroup.groupScore}%
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-[#F4F4F5] p-2.5 dark:bg-[#1F1F23]">
+                      <div className="text-[10px] text-[#555555] dark:text-[#A1A1AA]">
+                        ضعیف‌ترین جفت
+                      </div>
+                      <div className="mt-0.5 text-sm font-bold tabular-nums">
+                        {roomGroup.minPairScore}%
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-[#F4F4F5] p-2.5 dark:bg-[#1F1F23]">
+                      <div className="text-[10px] text-[#555555] dark:text-[#A1A1AA]">
+                        میانگین جفت‌ها
+                      </div>
+                      <div className="mt-0.5 text-sm font-bold tabular-nums">
+                        {roomGroup.avgPairScore}%
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-[#111111] px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-white dark:text-[#09090B]">
+                      شما ({user.displayName})
+                    </span>
+                    {roomGroup.members.map((m) => (
+                      <span
+                        key={m.id}
+                        className="rounded-full border border-black/10 bg-[#FAFAFA] px-2.5 py-1 text-[11px] font-medium dark:border-white/10 dark:bg-[#1F1F23]"
+                      >
+                        {m.displayName}
+                      </span>
+                    ))}
+                  </div>
+
+                  {!roomGroup.isFullRoom && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                      در حال حاضر {roomGroup.members.length + 1} نفر از ظرفیت {roomSize} نفره در دسترس هستند.
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
           </div>
 
           <section className="space-y-3 lg:col-span-5">
