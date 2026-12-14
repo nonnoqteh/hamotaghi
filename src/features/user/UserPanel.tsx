@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
+  Filter,
   Inbox,
   Save,
   Sparkles,
@@ -23,8 +24,10 @@ import {
   type QuizQuestionId,
 } from '../../domain/quiz';
 import {
-  rankRoommatesByCompatibility,
+  filterAndRankRoommates,
+  type DormGender,
   type RoommateCandidate,
+  type RoommateFilters,
 } from '../../domain/roommates';
 import { LifestyleQuiz } from '../profile/LifestyleQuiz';
 import { RoommateCard } from '../roommates/RoommateCard';
@@ -77,9 +80,19 @@ export function UserPanel({
   const [dormitory, setDormitory] = useState(
     initialProfile?.dormitory || 'خوابگاه شهید چمران',
   );
+  const [gender, setGender] = useState<DormGender>(
+    initialProfile?.gender || 'male',
+  );
   const [major, setMajor] = useState(initialProfile?.major || '');
   const [telegramId, setTelegramId] = useState(initialProfile?.telegramId || '');
   const [bio, setBio] = useState(initialProfile?.bio || '');
+
+  const [filters, setFilters] = useState<RoommateFilters>({
+    gender: 'all',
+    dormitory: '',
+    nonSmokingOnly: false,
+    minScore: 0,
+  });
 
   const [candidates, setCandidates] = useState<RoommateCandidate[]>([]);
   const [requests, setRequests] = useState<RoommateRequestItem[]>([]);
@@ -97,8 +110,8 @@ export function UserPanel({
   );
 
   const rankedRoommates = useMemo(
-    () => rankRoommatesByCompatibility(lifestyleProfile, candidates),
-    [lifestyleProfile, candidates],
+    () => filterAndRankRoommates(lifestyleProfile, candidates, filters),
+    [lifestyleProfile, candidates, filters],
   );
 
   const sentToIds = useMemo(
@@ -138,6 +151,7 @@ export function UserPanel({
         ...lifestyleProfile,
         displayName,
         dormitory,
+        gender,
         major,
         telegramId,
         bio,
@@ -163,6 +177,7 @@ export function UserPanel({
           ...quizAnswersToProfile(next),
           displayName,
           dormitory,
+          gender,
           major,
           telegramId,
           bio,
@@ -171,10 +186,10 @@ export function UserPanel({
     }
   }
 
-  async function handleSendRequest(candidateId: string) {
+  async function handleSendRequest(candidateId: string, introMessage = '') {
     setError(null);
     try {
-      await apiClient.sendRequest(token, Number(candidateId));
+      await apiClient.sendRequest(token, Number(candidateId), introMessage);
       setFeedback('درخواست هم‌اتاقی ارسال شد.');
       await loadData();
     } catch (err) {
@@ -292,15 +307,90 @@ export function UserPanel({
                 {rankedRoommates.length} دانشجو
               </span>
             </div>
-            <div className="space-y-3">
-              {rankedRoommates.map((item) => (
-                <RoommateCard
-                  key={item.candidate.id}
-                  item={item}
-                  requestSent={sentToIds.has(item.candidate.id)}
-                  onSendRequest={handleSendRequest}
+
+            {/* Dealbreaker filters */}
+            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-3.5 space-y-2.5 dark:border-[#242424] dark:bg-[#141414]">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1A1A1A] dark:text-white">
+                <Filter className="h-3.5 w-3.5" />
+                فیلترهای خط قرمز
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  aria-label="فیلتر جنسیت"
+                  value={filters.gender}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      gender: e.target.value as RoommateFilters['gender'],
+                    }))
+                  }
+                  className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                >
+                  <option value="all">همه خوابگاه‌ها</option>
+                  <option value="male">پسرانه</option>
+                  <option value="female">دخترانه</option>
+                </select>
+
+                <select
+                  aria-label="حداقل درصد هم‌خوانی"
+                  value={filters.minScore}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      minScore: Number(e.target.value),
+                    }))
+                  }
+                  className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                >
+                  <option value={0}>هر امتیازی</option>
+                  <option value={50}>۵۰٪ به بالا</option>
+                  <option value={70}>۷۰٪ به بالا</option>
+                  <option value={80}>۸۰٪ به بالا</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={filters.dormitory}
+                  onChange={(e) =>
+                    setFilters((f) => ({ ...f, dormitory: e.target.value }))
+                  }
+                  placeholder="نام خوابگاه یا بلوک..."
+                  className="min-w-0 flex-1 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-1.5 text-xs dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
                 />
-              ))}
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={filters.nonSmokingOnly}
+                    onChange={(e) =>
+                      setFilters((f) => ({
+                        ...f,
+                        nonSmokingOnly: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 accent-[#0B0B0B] dark:accent-white"
+                  />
+                  فقط غیرسیگاری
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {rankedRoommates.length === 0 ? (
+                <div className="rounded-2xl border border-[#E5E5E5] bg-white p-6 text-center text-xs text-[#666666] dark:border-[#242424] dark:bg-[#141414] dark:text-[#9CA3AF]">
+                  با فیلترهای فعلی هم‌اتاقی‌ای پیدا نشد.
+                </div>
+              ) : (
+                rankedRoommates.map((item) => (
+                  <RoommateCard
+                    key={item.candidate.id}
+                    item={item}
+                    requestSent={sentToIds.has(item.candidate.id)}
+                    onSendRequest={handleSendRequest}
+                  />
+                ))
+              )}
             </div>
           </section>
         </div>
@@ -331,16 +421,30 @@ export function UserPanel({
               />
             </label>
 
-            <label className="block space-y-1.5">
-              <span className="block text-xs font-semibold">خوابگاه و بلوک</span>
-              <input
-                type="text"
-                required
-                value={dormitory}
-                onChange={(e) => setDormitory(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
-              />
-            </label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="block text-xs font-semibold">خوابگاه و بلوک</span>
+                <input
+                  type="text"
+                  required
+                  value={dormitory}
+                  onChange={(e) => setDormitory(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="block text-xs font-semibold">نوع خوابگاه</span>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as DormGender)}
+                  className="w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-sm focus:border-[#0B0B0B] focus:outline-none dark:border-[#2A2A2A] dark:bg-[#1C1C1C]"
+                >
+                  <option value="male">پسرانه</option>
+                  <option value="female">دخترانه</option>
+                </select>
+              </label>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block space-y-1.5">
@@ -418,6 +522,11 @@ export function UserPanel({
                           : 'ردشده'}
                     </span>
                   </div>
+                  {req.introMessage && (
+                    <p className="mt-1.5 rounded-lg bg-[#F4F4F4] px-2.5 py-1.5 text-xs text-[#333333] dark:bg-[#1F1F1F] dark:text-[#D4D4D8]">
+                      «{req.introMessage}»
+                    </p>
+                  )}
                   {req.status === 'accepted' && req.contactTelegram && (
                     <div className="mt-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       راه ارتباطی تلگرام: <span dir="ltr">{req.contactTelegram}</span>

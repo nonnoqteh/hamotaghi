@@ -1,5 +1,5 @@
 import type { LifestyleProfile } from '../domain/compatibility';
-import type { RoommateCandidate } from '../domain/roommates';
+import type { DormGender, RoommateCandidate } from '../domain/roommates';
 
 export type UserRole = 'student' | 'admin';
 
@@ -15,6 +15,7 @@ export interface AuthUser {
 export interface UserProfile extends LifestyleProfile {
   userId: number;
   dormitory: string;
+  gender: DormGender;
   major: string;
   telegramId: string;
   bio: string;
@@ -28,6 +29,7 @@ export interface RoommateRequestItem {
   fromName: string;
   toName: string;
   dormitory: string | null;
+  introMessage: string;
   status: 'pending' | 'accepted' | 'rejected';
   direction: 'incoming' | 'outgoing';
   contactTelegram: string | null;
@@ -130,6 +132,7 @@ export const apiClient = {
     payload: LifestyleProfile & {
       displayName?: string;
       dormitory: string;
+      gender: DormGender;
       telegramId: string;
     },
   ) {
@@ -149,11 +152,11 @@ export const apiClient = {
     });
   },
 
-  sendRequest(token: string, toUserId: number) {
+  sendRequest(token: string, toUserId: number, introMessage = '') {
     return request<{ request: { id: number } }>('/api/v1/requests', {
       method: 'POST',
       token,
-      body: JSON.stringify({ toUserId }),
+      body: JSON.stringify({ toUserId, introMessage }),
     });
   },
 

@@ -137,4 +137,43 @@ describe('Hamotaghi API v1', () => {
     const toggleJson = await toggleRes.json();
     expect(toggleJson.data.user.isActive).toBe(false);
   });
+
+  it('stores and returns optional introMessage on roommate requests', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'mahdi_k',
+        password: 'Student1234!',
+      }),
+    });
+    const { data: auth } = await loginRes.json();
+
+    const roommatesRes = await fetch(`${baseUrl}/api/v1/roommates`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const { data: rmData } = await roommatesRes.json();
+    const targetId = Number(rmData.candidates[0].id);
+
+    const reqRes = await fetch(`${baseUrl}/api/v1/requests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({
+        toUserId: targetId,
+        introMessage: 'سلام، منم ورودی کامپیوتر هستم.',
+      }),
+    });
+    expect(reqRes.status).toBe(201);
+
+    const listRes = await fetch(`${baseUrl}/api/v1/requests`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const listJson = await listRes.json();
+    expect(listJson.data.requests[0].introMessage).toBe(
+      'سلام، منم ورودی کامپیوتر هستم.',
+    );
+  });
 });

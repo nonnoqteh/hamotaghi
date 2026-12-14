@@ -67,6 +67,7 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
     CREATE TABLE IF NOT EXISTS profiles (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       dormitory TEXT NOT NULL DEFAULT 'خوابگاه شهید چمران',
+      gender TEXT NOT NULL DEFAULT 'male' CHECK (gender IN ('male', 'female')),
       major TEXT NOT NULL DEFAULT '',
       telegram_id TEXT NOT NULL DEFAULT '',
       bio TEXT NOT NULL DEFAULT '',
@@ -82,6 +83,7 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      intro_message TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(from_user_id, to_user_id)
@@ -90,6 +92,16 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
     CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
     CREATE INDEX IF NOT EXISTS idx_requests_to_user ON roommate_requests(to_user_id, status);
   `);
+
+  // Safe migrations for existing local SQLite files
+  const profileCols = db.prepare('PRAGMA table_info(profiles)').all();
+  if (!profileCols.some((c) => c.name === 'gender')) {
+    db.exec("ALTER TABLE profiles ADD COLUMN gender TEXT NOT NULL DEFAULT 'male'");
+  }
+  const reqCols = db.prepare('PRAGMA table_info(roommate_requests)').all();
+  if (!reqCols.some((c) => c.name === 'intro_message')) {
+    db.exec("ALTER TABLE roommate_requests ADD COLUMN intro_message TEXT NOT NULL DEFAULT ''");
+  }
 
   const countRow = db.prepare('SELECT COUNT(*) AS count FROM users').get();
   if (countRow.count === 0) {

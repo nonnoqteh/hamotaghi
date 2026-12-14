@@ -4,13 +4,23 @@ import {
   type LifestyleProfile,
 } from './compatibility';
 
+export type DormGender = 'male' | 'female';
+
 export interface RoommateCandidate {
   id: string;
   displayName: string;
   dormitory: string;
+  gender?: DormGender;
   major: string;
   bio?: string;
   profile: LifestyleProfile;
+}
+
+export interface RoommateFilters {
+  gender: 'all' | DormGender;
+  dormitory: string;
+  nonSmokingOnly: boolean;
+  minScore: number;
 }
 
 export interface RankedRoommate {
@@ -152,4 +162,38 @@ export function rankRoommatesByCompatibility(
       compatibility: calculateCompatibility(myProfile, candidate.profile),
     }))
     .sort((a, b) => b.compatibility.score - a.compatibility.score);
+}
+
+/**
+ * Applies dealbreaker filters (gender, dormitory, non-smoking, minimum score)
+ * and returns matching candidates ranked by descending compatibility score.
+ */
+export function filterAndRankRoommates(
+  myProfile: LifestyleProfile,
+  candidates: readonly RoommateCandidate[],
+  filters: RoommateFilters,
+): RankedRoommate[] {
+  const dormQuery = filters.dormitory.trim().toLowerCase();
+
+  return rankRoommatesByCompatibility(myProfile, candidates).filter(
+    ({ candidate, compatibility }) => {
+      if (filters.gender !== 'all' && candidate.gender !== filters.gender) {
+        return false;
+      }
+      if (
+        dormQuery &&
+        dormQuery !== 'all' &&
+        !candidate.dormitory.toLowerCase().includes(dormQuery)
+      ) {
+        return false;
+      }
+      if (filters.nonSmokingOnly && candidate.profile.smoking !== 'no') {
+        return false;
+      }
+      if (compatibility.score < filters.minScore) {
+        return false;
+      }
+      return true;
+    },
+  );
 }

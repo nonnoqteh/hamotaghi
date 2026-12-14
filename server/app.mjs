@@ -34,6 +34,7 @@ function mapProfileRow(row) {
   return {
     userId: row.user_id,
     dormitory: row.dormitory,
+    gender: row.gender || 'male',
     major: row.major,
     telegramId: row.telegram_id,
     bio: row.bio,
@@ -158,6 +159,7 @@ export function createApp({
         ? body.displayName.trim()
         : req.user.display_name;
     const dormitory = String(body.dormitory || 'خوابگاه شهید چمران').trim();
+    const gender = body.gender === 'female' ? 'female' : 'male';
     const major = String(body.major || '').trim();
     const telegramId = String(body.telegramId || '').trim();
     const bio = String(body.bio || '').trim();
@@ -180,11 +182,12 @@ export function createApp({
     db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(displayName, req.user.id);
     db.prepare(`
       INSERT INTO profiles (
-        user_id, dormitory, major, telegram_id, bio,
+        user_id, dormitory, gender, major, telegram_id, bio,
         sleep_schedule, study_noise_tolerance, cleanliness, smoking, guests, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
       ON CONFLICT(user_id) DO UPDATE SET
         dormitory = excluded.dormitory,
+        gender = excluded.gender,
         major = excluded.major,
         telegram_id = excluded.telegram_id,
         bio = excluded.bio,
@@ -197,6 +200,7 @@ export function createApp({
     `).run(
       req.user.id,
       dormitory,
+      gender,
       major,
       telegramId,
       bio,
@@ -218,7 +222,7 @@ export function createApp({
   app.get('/api/v1/roommates', requireAuth, (req, res) => {
     const rows = db
       .prepare(`
-        SELECT u.id, u.display_name, p.dormitory, p.major, p.bio,
+        SELECT u.id, u.display_name, p.dormitory, p.gender, p.major, p.bio,
                p.sleep_schedule, p.study_noise_tolerance, p.cleanliness, p.smoking, p.guests
         FROM users u
         JOIN profiles p ON p.user_id = u.id
@@ -231,6 +235,7 @@ export function createApp({
       id: String(r.id),
       displayName: r.display_name,
       dormitory: r.dormitory,
+      gender: r.gender || 'male',
       major: r.major || 'رشته ثبت‌نشده',
       bio: r.bio || undefined,
       profile: {
@@ -247,6 +252,7 @@ export function createApp({
 
   app.post('/api/v1/requests', requireAuth, (req, res) => {
     const toUserId = Number(req.body?.toUserId);
+    const introMessage = String(req.body?.introMessage || '').trim().slice(0, 300);
     if (!Number.isInteger(toUserId) || toUserId === req.user.id) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'کاربر مقصد معتبر نیست.');
     }
@@ -260,8 +266,10 @@ export function createApp({
 
     try {
       const info = db
-        .prepare('INSERT INTO roommate_requests (from_user_id, to_user_id) VALUES (?, ?)')
-        .run(req.user.id, toUserId);
+        .prepare(
+          'INSERT INTO roommate_requests (from_user_id, to_user_id, intro_message) VALUES (?, ?, ?)',
+        )
+        .run(req.user.id, toUserId, introMessage);
       const created = db
         .prepare('SELECT * FROM roommate_requests WHERE id = ?')
         .get(info.lastInsertRowid);
@@ -274,7 +282,7 @@ export function createApp({
   app.get('/api/v1/requests', requireAuth, (req, res) => {
     const rows = db
       .prepare(`
-        SELECT r.id, r.from_user_id, r.to_user_id, r.status, r.created_at,
+        SELECT r.id, r.from_user_id, r.to_user_id, r.intro_message, r.status, r.created_at,
                fu.display_name AS from_name, fp.telegram_id AS from_telegram, fp.dormitory AS from_dorm,
                tu.display_name AS to_name, tp.telegram_id AS to_telegram, tp.dormitory AS to_dorm
         FROM roommate_requests r
@@ -294,6 +302,7 @@ export function createApp({
       fromName: r.from_name,
       toName: r.to_name,
       dormitory: r.from_user_id === req.user.id ? r.to_dorm : r.from_dorm,
+      introMessage: r.intro_message || '',
       status: r.status,
       direction: r.from_user_id === req.user.id ? 'outgoing' : 'incoming',
       contactTelegram:

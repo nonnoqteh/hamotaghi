@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   rankRoommatesByCompatibility,
+  filterAndRankRoommates,
   LIFESTYLE_FIELDS,
   type RoommateCandidate,
 } from '../src/domain/roommates';
@@ -70,5 +71,27 @@ describe('rankRoommatesByCompatibility', () => {
     for (const field of LIFESTYLE_FIELDS) {
       expect(field.options).toHaveLength(3);
     }
+  });
+
+  it('filters by gender, nonSmokingOnly dealbreaker, dormitory, and minScore', () => {
+    const genderedCandidates: RoommateCandidate[] = [
+      { ...candidates[0], gender: 'male' },
+      { ...candidates[1], gender: 'male' },
+      {
+        ...candidates[2],
+        id: 'c4',
+        dormitory: 'خوابگاه فاطمیه',
+        gender: 'female',
+      },
+    ];
+
+    const filtered = filterAndRankRoommates(myProfile, genderedCandidates, {
+      gender: 'male',
+      dormitory: 'چمران',
+      nonSmokingOnly: true,
+      minScore: 70,
+    });
+
+    expect(filtered.map((r) => r.candidate.id)).toEqual(['c2']);
   });
 });
