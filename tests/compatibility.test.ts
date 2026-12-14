@@ -74,4 +74,24 @@ describe('calculateCompatibility', () => {
     expect(ab.matches).toEqual(ba.matches);
     expect(ab.mismatches).toEqual(ba.mismatches);
   });
+
+  it('scores 100 for identical late/moderate profiles and distinguishes adjacent non-zero indices', () => {
+    const lateModerate: LifestyleProfile = {
+      sleepSchedule: 'late',
+      studyNoiseTolerance: 'moderate',
+      cleanliness: 'relaxed',
+      smoking: 'yes',
+      guests: 'often',
+    };
+
+    const identical = calculateCompatibility(lateModerate, lateModerate);
+    expect(identical.score).toBe(100);
+    expect(identical.matches).toContain('برنامه خواب');
+
+    const oneStepAway: LifestyleProfile = {
+      ...lateModerate,
+      sleepSchedule: 'normal',
+    };
+    expect(calculateCompatibility(lateModerate, oneStepAway).score).toBe(90);
+  });
 });
