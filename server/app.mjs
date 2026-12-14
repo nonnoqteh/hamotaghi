@@ -1,8 +1,17 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { initDatabase } from './db/database.mjs';
+import { createRateLimiter } from './middleware/rateLimit.mjs';
+
+const UNSAFE_DEFAULT_SECRETS = new Set([
+  '',
+  'dev-only-hamotaghi-secret',
+  'change-me-in-local-env',
+]);
 
 const VALID_SLEEP = new Set(['early', 'normal', 'late']);
 const VALID_NOISE = new Set(['quiet', 'moderate', 'flexible']);
@@ -50,9 +59,26 @@ function mapProfileRow(row) {
 export function createApp({
   dbPath = './data/hamotaghi.sqlite',
   jwtSecret = process.env.JWT_SECRET || 'dev-only-hamotaghi-secret',
+  nodeEnv = process.env.NODE_ENV || 'development',
+  authRateLimitMax = 25,
+  authRateLimitWindowMs = 15 * 60 * 1000,
+  staticDir = null,
 } = {}) {
+  if (
+    nodeEnv === 'production' &&
+    (UNSAFE_DEFAULT_SECRETS.has(jwtSecret) || jwtSecret.length < 16)
+  ) {
+    throw new Error(
+      'JWT_SECRET must be set to a strong secret (at least 16 chars) in production.',
+    );
+  }
+
   const db = initDatabase(dbPath);
   const app = express();
+  const authLimiter = createRateLimiter({
+    max: authRateLimitMax,
+    windowMs: authRateLimitWindowMs,
+  });
 
   app.use(cors());
   app.use(express.json());
@@ -96,7 +122,7 @@ export function createApp({
     sendOk(res, { status: 'healthy' });
   });
 
-  app.post('/api/v1/auth/register', (req, res) => {
+  app.post('/api/v1/auth/register', authLimiter, (req, res) => {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const displayName = String(req.body?.displayName || '').trim();
@@ -126,7 +152,7 @@ export function createApp({
     return sendOk(res, { token: signToken(user), user }, 201);
   });
 
-  app.post('/api/v1/auth/login', (req, res) => {
+  app.post('/api/v1/auth/login', authLimiter, (req, res) => {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
@@ -395,6 +421,13 @@ export function createApp({
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     return sendOk(res, { user: mapUserRow(updated) });
   });
+
+  if (staticDir && existsSync(join(staticDir, 'index.html'))) {
+    app.use(express.static(staticDir));
+    app.get(/^(?!\/api\/).*/, (_req, res) => {
+      res.sendFile(join(staticDir, 'index.html'));
+    });
+  }
 
   return { app, db };
 }

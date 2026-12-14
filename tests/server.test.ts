@@ -176,4 +176,46 @@ describe('Hamotaghi API v1', () => {
       'سلام، منم ورودی کامپیوتر هستم.',
     );
   });
+
+  it('enforces rate limiting on auth endpoints and rejects weak production secrets', async () => {
+    expect(() =>
+      createApp({
+        dbPath: ':memory:',
+        nodeEnv: 'production',
+        jwtSecret: 'dev-only-hamotaghi-secret',
+      }),
+    ).toThrow();
+
+    const { app: limitedApp } = createApp({
+      dbPath: ':memory:',
+      jwtSecret: 'test-secret-key',
+      authRateLimitMax: 2,
+      authRateLimitWindowMs: 60_000,
+    });
+
+    const limitedServer: ListeningServer = await new Promise((resolve) => {
+      const s = limitedApp.listen(0, () => resolve(s));
+    });
+
+    try {
+      const port = (limitedServer.address() as { port: number }).port;
+      const url = `http://127.0.0.1:${port}/api/v1/auth/login`;
+      const body = JSON.stringify({ username: 'admin', password: 'wrong' });
+      const headers = { 'Content-Type': 'application/json' };
+
+      const r1 = await fetch(url, { method: 'POST', headers, body });
+      const r2 = await fetch(url, { method: 'POST', headers, body });
+      const r3 = await fetch(url, { method: 'POST', headers, body });
+
+      expect(r1.status).toBe(401);
+      expect(r2.status).toBe(401);
+      expect(r3.status).toBe(429);
+      const r3Json = await r3.json();
+      expect(r3Json.error.code).toBe('RATE_LIMITED');
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        limitedServer.close((err?: Error) => (err ? reject(err) : resolve()));
+      });
+    }
+  });
 });
