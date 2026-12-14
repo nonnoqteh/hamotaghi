@@ -168,9 +168,36 @@ export const apiClient = {
     );
   },
 
-  getRoommates(token: string) {
-    return request<{ candidates: RoommateCandidate[] }>('/api/v1/roommates', {
+  getRoommates(
+    token: string,
+    params?: {
+      gender?: string;
+      dormitory?: string;
+      nonSmokingOnly?: boolean;
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    const qs = new URLSearchParams();
+    if (params?.gender && params.gender !== 'all') qs.set('gender', params.gender);
+    if (params?.dormitory) qs.set('dormitory', params.dormitory);
+    if (params?.nonSmokingOnly) qs.set('nonSmokingOnly', 'true');
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const query = qs.toString();
+    return request<{
+      candidates: RoommateCandidate[];
+      total: number;
+      limit: number;
+      offset: number;
+    }>(`/api/v1/roommates${query ? `?${query}` : ''}`, { token });
+  },
+
+  blockUser(token: string, blockedUserId: number) {
+    return request<{ blockedUserId: number }>('/api/v1/blocks', {
+      method: 'POST',
       token,
+      body: JSON.stringify({ blockedUserId }),
     });
   },
 

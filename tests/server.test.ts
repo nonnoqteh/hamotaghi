@@ -353,4 +353,55 @@ describe('Hamotaghi API v1', () => {
     const putJson = await putRes.json();
     expect(putJson.data.agreement.quietHours).toBe('۲۳:۳۰ تا ۰۷:۰۰');
   });
+
+  it('supports server-side pagination/filtering and blocking users', async () => {
+    const amirLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'amir_m', password: 'Student1234!' }),
+    });
+    const { data: amirAuth } = await amirLogin.json();
+
+    const page1Res = await fetch(
+      `${baseUrl}/api/v1/roommates?limit=1&offset=0`,
+      { headers: { Authorization: `Bearer ${amirAuth.token}` } },
+    );
+    expect(page1Res.status).toBe(200);
+    const page1 = await page1Res.json();
+    expect(page1.data.candidates).toHaveLength(1);
+    expect(page1.data.total).toBeGreaterThanOrEqual(2);
+    expect(page1.data.limit).toBe(1);
+    expect(page1.data.offset).toBe(0);
+
+    const targetId = Number(page1.data.candidates[0].id);
+    const blockRes = await fetch(`${baseUrl}/api/v1/blocks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${amirAuth.token}`,
+      },
+      body: JSON.stringify({ blockedUserId: targetId }),
+    });
+    expect(blockRes.status).toBe(201);
+
+    const afterBlockRes = await fetch(`${baseUrl}/api/v1/roommates`, {
+      headers: { Authorization: `Bearer ${amirAuth.token}` },
+    });
+    const afterBlock = await afterBlockRes.json();
+    expect(
+      afterBlock.data.candidates.some(
+        (c: { id: string }) => Number(c.id) === targetId,
+      ),
+    ).toBe(false);
+
+    const blockedReqRes = await fetch(`${baseUrl}/api/v1/requests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${amirAuth.token}`,
+      },
+      body: JSON.stringify({ toUserId: targetId }),
+    });
+    expect(blockedReqRes.status).toBe(403);
+  });
 });

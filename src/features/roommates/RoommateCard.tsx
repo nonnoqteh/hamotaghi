@@ -3,6 +3,7 @@ import {
   Check,
   AlertCircle,
   BadgeCheck,
+  Ban,
   Building2,
   Flag,
   GraduationCap,
@@ -15,6 +16,7 @@ interface RoommateCardProps {
   requestSent?: boolean;
   onSendRequest?: (candidateId: string, introMessage: string) => void;
   onReport?: (candidateId: string, reason: string) => void;
+  onBlock?: (candidateId: string) => void;
 }
 
 function getScoreBadgeClasses(score: number): string {
@@ -38,6 +40,7 @@ export function RoommateCard({
   requestSent = false,
   onSendRequest,
   onReport,
+  onBlock,
 }: RoommateCardProps) {
   const { candidate, compatibility } = item;
   const [composing, setComposing] = useState(false);
@@ -226,6 +229,17 @@ export function RoommateCard({
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-black/8 text-[#666666] hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:text-[#A1A1AA] dark:hover:bg-red-950/30 dark:hover:text-red-400 cursor-pointer"
                 >
                   <Flag className="h-3.5 w-3.5" />
+                </button>
+              )}
+              {onBlock && (
+                <button
+                  type="button"
+                  title="بلاک کردن کاربر"
+                  aria-label="بلاک کردن کاربر"
+                  onClick={() => onBlock(candidate.id)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-black/8 text-[#666666] hover:border-neutral-400 hover:bg-neutral-100 hover:text-[#111111] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
+                >
+                  <Ban className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>

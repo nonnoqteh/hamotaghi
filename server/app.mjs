@@ -247,16 +247,50 @@ export function createApp({
   });
 
   app.get('/api/v1/roommates', requireAuth, (req, res) => {
+    const gender = String(req.query.gender || 'all');
+    const dormitory = String(req.query.dormitory || '').trim().toLowerCase();
+    const nonSmokingOnly = req.query.nonSmokingOnly === 'true';
+    const rawLimit = Number(req.query.limit ?? 12);
+    const rawOffset = Number(req.query.offset ?? 0);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 50) : 12;
+    const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset), 0) : 0;
+
+    const conditions = [
+      'u.id != ?',
+      'u.is_active = 1',
+      "u.role = 'student'",
+      'NOT EXISTS (SELECT 1 FROM blocked_users b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))',
+    ];
+    const params = [req.user.id, req.user.id, req.user.id];
+
+    if (gender === 'male' || gender === 'female') {
+      conditions.push('p.gender = ?');
+      params.push(gender);
+    }
+    if (dormitory && dormitory !== 'all') {
+      conditions.push('LOWER(p.dormitory) LIKE ?');
+      params.push(`%${dormitory}%`);
+    }
+    if (nonSmokingOnly) {
+      conditions.push("p.smoking = 'no'");
+    }
+
+    const whereClause = conditions.join(' AND ');
+    const total = db
+      .prepare(`SELECT COUNT(*) AS c FROM users u JOIN profiles p ON p.user_id = u.id WHERE ${whereClause}`)
+      .get(...params).c;
+
     const rows = db
       .prepare(`
         SELECT u.id, u.display_name, u.is_verified, p.dormitory, p.gender, p.major, p.bio,
                p.sleep_schedule, p.study_noise_tolerance, p.cleanliness, p.smoking, p.guests
         FROM users u
         JOIN profiles p ON p.user_id = u.id
-        WHERE u.id != ? AND u.is_active = 1 AND u.role = 'student'
+        WHERE ${whereClause}
         ORDER BY p.updated_at DESC
+        LIMIT ? OFFSET ?
       `)
-      .all(req.user.id);
+      .all(...params, limit, offset);
 
     const candidates = rows.map((r) => ({
       id: String(r.id),
@@ -275,7 +309,7 @@ export function createApp({
       },
     }));
 
-    return sendOk(res, { candidates });
+    return sendOk(res, { candidates, total, limit, offset });
   });
 
   app.post('/api/v1/requests', requireAuth, (req, res) => {
@@ -290,6 +324,15 @@ export function createApp({
       .get(toUserId);
     if (!target) {
       return sendError(res, 404, 'NOT_FOUND', 'دانشجوی مورد نظر پیدا نشد.');
+    }
+
+    const blocked = db
+      .prepare(
+        'SELECT 1 FROM blocked_users WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?)',
+      )
+      .get(req.user.id, toUserId, toUserId, req.user.id);
+    if (blocked) {
+      return sendError(res, 403, 'FORBIDDEN', 'امکان ارسال درخواست به این کاربر وجود ندارد.');
     }
 
     try {
@@ -452,6 +495,44 @@ export function createApp({
       .run(req.user.id, reportedUserId, reason);
     const created = db.prepare('SELECT * FROM reports WHERE id = ?').get(info.lastInsertRowid);
     return sendOk(res, { report: created }, 201);
+  });
+
+  app.get('/api/v1/blocks', requireAuth, (req, res) => {
+    const rows = db
+      .prepare(`
+        SELECT b.blocked_user_id AS id, u.display_name AS displayName, u.username, b.created_at AS createdAt
+        FROM blocked_users b
+        JOIN users u ON u.id = b.blocked_user_id
+        WHERE b.blocker_user_id = ?
+        ORDER BY b.created_at DESC
+      `)
+      .all(req.user.id);
+    return sendOk(res, { blockedUsers: rows });
+  });
+
+  app.post('/api/v1/blocks', requireAuth, (req, res) => {
+    const blockedUserId = Number(req.body?.blockedUserId);
+    if (!Number.isInteger(blockedUserId) || blockedUserId === req.user.id) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'کاربر مورد نظر معتبر نیست.');
+    }
+    const target = db.prepare('SELECT id FROM users WHERE id = ?').get(blockedUserId);
+    if (!target) {
+      return sendError(res, 404, 'NOT_FOUND', 'کاربر پیدا نشد.');
+    }
+    db.prepare('INSERT OR IGNORE INTO blocked_users (blocker_user_id, blocked_user_id) VALUES (?, ?)').run(
+      req.user.id,
+      blockedUserId,
+    );
+    return sendOk(res, { blockedUserId }, 201);
+  });
+
+  app.delete('/api/v1/blocks/:userId', requireAuth, (req, res) => {
+    const blockedUserId = Number(req.params.userId);
+    db.prepare('DELETE FROM blocked_users WHERE blocker_user_id = ? AND blocked_user_id = ?').run(
+      req.user.id,
+      blockedUserId,
+    );
+    return sendOk(res, { unblockedUserId: blockedUserId });
   });
 
   app.get('/api/v1/admin/overview', requireAuth, requireAdmin, (_req, res) => {

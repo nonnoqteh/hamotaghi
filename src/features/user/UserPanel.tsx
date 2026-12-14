@@ -97,6 +97,9 @@ export function UserPanel({
   });
 
   const [candidates, setCandidates] = useState<RoommateCandidate[]>([]);
+  const [totalCandidates, setTotalCandidates] = useState(0);
+  const [pageOffset, setPageOffset] = useState(0);
+  const pageLimit = 6;
   const [requests, setRequests] = useState<RoommateRequestItem[]>([]);
   const [openAgreementId, setOpenAgreementId] = useState<number | null>(null);
   const [agreementDraft, setAgreementDraft] = useState<RoommateAgreement | null>(null);
@@ -131,15 +134,22 @@ export function UserPanel({
   const loadData = useCallback(async () => {
     try {
       const [roommatesRes, requestsRes] = await Promise.all([
-        apiClient.getRoommates(token),
+        apiClient.getRoommates(token, {
+          gender: filters.gender,
+          dormitory: filters.dormitory,
+          nonSmokingOnly: filters.nonSmokingOnly,
+          limit: pageLimit,
+          offset: pageOffset,
+        }),
         apiClient.getRequests(token),
       ]);
       setCandidates(roommatesRes.candidates);
+      setTotalCandidates(roommatesRes.total);
       setRequests(requestsRes.requests);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'خطا در دریافت اطلاعات.');
     }
-  }, [token]);
+  }, [token, filters.gender, filters.dormitory, filters.nonSmokingOnly, pageOffset]);
 
   useEffect(() => {
     void loadData();
@@ -209,6 +219,18 @@ export function UserPanel({
       setFeedback('گزارش شما ثبت شد و توسط مدیر سامانه بررسی می‌شود.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'خطا در ثبت گزارش.');
+    }
+  }
+
+  async function handleBlockCandidate(candidateId: string) {
+    setError(null);
+    setFeedback(null);
+    try {
+      await apiClient.blockUser(token, Number(candidateId));
+      setFeedback('کاربر بلاک شد و دیگر در لیست شما نمایش داده نمی‌شود.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'خطا در بلاک کردن کاربر.');
     }
   }
 
@@ -442,10 +464,35 @@ export function UserPanel({
                     requestSent={sentToIds.has(item.candidate.id)}
                     onSendRequest={handleSendRequest}
                     onReport={handleReportCandidate}
+                    onBlock={handleBlockCandidate}
                   />
                 ))
               )}
             </div>
+
+            {totalCandidates > pageLimit && (
+              <div className="flex items-center justify-between pt-2 text-xs">
+                <button
+                  type="button"
+                  disabled={pageOffset === 0}
+                  onClick={() => setPageOffset((p) => Math.max(0, p - pageLimit))}
+                  className="rounded-xl border border-black/10 bg-white px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-white/10 dark:bg-[#141417] cursor-pointer disabled:cursor-not-allowed"
+                >
+                  صفحه قبلی
+                </button>
+                <span className="text-[#666666] dark:text-[#A1A1AA] tabular-nums">
+                  نمایش {pageOffset + 1} تا {Math.min(pageOffset + pageLimit, totalCandidates)} از {totalCandidates}
+                </span>
+                <button
+                  type="button"
+                  disabled={pageOffset + pageLimit >= totalCandidates}
+                  onClick={() => setPageOffset((p) => p + pageLimit)}
+                  className="rounded-xl border border-black/10 bg-white px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-white/10 dark:bg-[#141417] cursor-pointer disabled:cursor-not-allowed"
+                >
+                  صفحه بعدی
+                </button>
+              </div>
+            )}
           </section>
         </div>
       )}

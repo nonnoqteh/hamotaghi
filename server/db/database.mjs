@@ -109,6 +109,13 @@ export function initDatabase(dbPath = './data/hamotaghi.sqlite') {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS blocked_users (
+      blocker_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (blocker_user_id, blocked_user_id)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
     CREATE INDEX IF NOT EXISTS idx_requests_to_user ON roommate_requests(to_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
